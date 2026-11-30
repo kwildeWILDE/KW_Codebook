@@ -380,6 +380,8 @@ plt.show()
 # Attach the temperature KDE before sorting to keep each value aligned with its observation.
 ds_m2_filtered_sorted = ds_m2_filtered.copy()
 ds_m2_filtered_sorted['kde_value'] = bi_kde_values
+ds_m2_filtered_sorted['scipy_kde_value'] = scipy_kde_values
+ds_m2_filtered_sorted['kde_absolute_difference'] = absolute_difference
 ds_m2_filtered_sorted = ds_m2_filtered_sorted.sort_values('datetime_utc')
 datetime_utc = ds_m2_filtered_sorted['datetime_utc'].values
 wind_speed = ds_m2_filtered_sorted['Avg Avg Wind Speed @ 50m [m/s]'].values
@@ -395,6 +397,7 @@ if valid_ti_pairs.sum() < 3:
 kde_ti = gaussian_kde(ti_pairs[:, valid_ti_pairs], bw_method='silverman')
 kde_ti_values = np.full(len(datetime_utc), np.nan)
 kde_ti_values[valid_ti_pairs] = kde_ti(ti_pairs[:, valid_ti_pairs])
+ds_m2_filtered_sorted['kde_ti_value'] = kde_ti_values
 
 # Calculate which months have the lowest and highest wind speed/temperature KDE values.
 ds_m2_filtered_sorted['month'] = pd.to_datetime(ds_m2_filtered_sorted['datetime_utc']).dt.month
@@ -477,3 +480,37 @@ ax5.set_xlim(x_min, x_max)
 plt.show()
 
 #########################################################
+# Export the filtered observations and their KDE values for Jan 1 through Nov 1 (UTC).
+export_dates = (
+    (ds_m2_filtered_sorted['datetime_utc'] >= '2026-01-01')
+    & (ds_m2_filtered_sorted['datetime_utc'] < '2026-11-02')
+)
+csv_data = ds_m2_filtered_sorted.loc[export_dates, [
+    'datetime_utc',
+    'Avg Temperature @ 50m [deg C]',
+    'Avg Avg Wind Speed @ 50m [m/s]',
+    'Avg Turbulence Intensity @ 50m',
+    'kde_value',
+    'kde_ti_value',
+    'scipy_kde_value',
+    'kde_absolute_difference',
+]].rename(columns={
+    'datetime_utc': 'Date Time (UTC)',
+    'Avg Temperature @ 50m [deg C]': 'Temperature at 50m (°C)',
+    'Avg Avg Wind Speed @ 50m [m/s]': 'Wind Speed at 50m (m/s)',
+    'Avg Turbulence Intensity @ 50m': 'Turbulence Intensity at 50m',
+    'kde_value': 'WindSP & Temp KDE',
+    'kde_ti_value': 'WindSP & Turb Int KDE',
+    'scipy_kde_value': 'SciPy KDE',
+    'kde_absolute_difference': 'KDE absolute difference',
+})
+if csv_data.empty:
+    raise ValueError("No filtered observations are available for Jan 1 through Nov 1, 2026 (UTC).")
+csv_data['Silverman bandwidth factor'] = kde.factor
+csv_data['H wind speed variance'] = H[0, 0]
+csv_data['H wind speed-temperature covariance'] = H[0, 1]
+csv_data['H temperature variance'] = H[1, 1]
+
+csv_path = '2026_Jan1_Nov1_wind_temp_ti_kde_50m.csv'
+csv_data.to_csv(csv_path, index=False)
+print(f"Saved {len(csv_data)} observations to {os.path.abspath(csv_path)}")
