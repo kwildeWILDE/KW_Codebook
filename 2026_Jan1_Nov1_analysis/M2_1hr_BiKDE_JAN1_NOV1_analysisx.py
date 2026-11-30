@@ -8,6 +8,7 @@ import matplotlib.animation as animation
 import pandas as pd 
 import matplotlib.dates as mdates
 import matplotlib.colors as mcolors
+from matplotlib.collections import LineCollection
 from matplotlib.patches import Ellipse, Patch
 import scipy.stats as stats
 from scipy.stats import gaussian_kde, norm, weibull_min, multivariate_normal
@@ -372,4 +373,107 @@ ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, fontsize=11, vertic
 plt.show()
 
 ###############################################################################################################################
+# on the same plot make subplots of the timeseries for wind speed, temperature, and turbulence intensity at 50 m 
+# and the addition of subplots of timeline of the KDE values from the overall (inlcuding both the positive and negative Ri regimes) 
+# from the wind speed and temperature bi-kde analysis and the wind speed and turbulence intensity bi-kde analysis
 
+# Attach the temperature KDE before sorting to keep each value aligned with its observation.
+ds_m2_filtered_sorted = ds_m2_filtered.copy()
+ds_m2_filtered_sorted['kde_value'] = bi_kde_values
+ds_m2_filtered_sorted = ds_m2_filtered_sorted.sort_values('datetime_utc')
+datetime_utc = ds_m2_filtered_sorted['datetime_utc'].values
+wind_speed = ds_m2_filtered_sorted['Avg Avg Wind Speed @ 50m [m/s]'].values
+temperature = ds_m2_filtered_sorted['Avg Temperature @ 50m [deg C]'].values
+turbulence_intensity = ds_m2_filtered_sorted['Avg Turbulence Intensity @ 50m'].values
+kde_line_values = ds_m2_filtered_sorted['kde_value'].values
+
+# Calculate the overall wind speed and turbulence intensity KDE for finite pairs.
+ti_pairs = np.vstack([wind_speed, turbulence_intensity])
+valid_ti_pairs = np.isfinite(ti_pairs).all(axis=0)
+if valid_ti_pairs.sum() < 3:
+    raise ValueError("At least three finite wind speed and turbulence intensity pairs are required for a 2D KDE.")
+kde_ti = gaussian_kde(ti_pairs[:, valid_ti_pairs], bw_method='silverman')
+kde_ti_values = np.full(len(datetime_utc), np.nan)
+kde_ti_values[valid_ti_pairs] = kde_ti(ti_pairs[:, valid_ti_pairs])
+
+# Calculate which months have the lowest and highest wind speed/temperature KDE values.
+ds_m2_filtered_sorted['month'] = pd.to_datetime(ds_m2_filtered_sorted['datetime_utc']).dt.month
+ds_m2_filtered_sorted['month_name'] = pd.to_datetime(ds_m2_filtered_sorted['datetime_utc']).dt.strftime('%B')
+
+monthly_kde_mean = ds_m2_filtered_sorted.groupby(['month', 'month_name'])['kde_value'].mean()
+month_highest_kde = monthly_kde_mean.idxmax()[1]  # Get month name
+month_lowest_kde = monthly_kde_mean.idxmin()[1]   # Get month name
+max_kde = monthly_kde_mean.max()
+min_kde = monthly_kde_mean.min()
+
+print(f"Month with highest mean wind speed/temperature KDE value: {month_highest_kde} ({max_kde:.6e})")
+print(f"Month with lowest mean wind speed/temperature KDE value: {month_lowest_kde} ({min_kde:.6e})")
+
+# Create figure with subplots
+fig, (ax1, ax2, ax3, ax4, ax5) = plt.subplots(
+    5, 1, figsize=(16, 14), sharex=True, constrained_layout=True
+)
+fig.suptitle('Time Series: Wind Speed, Temperature, Turbulence Intensity, and KDE Values at 50m (Jan 1 - Nov 1, 2026)',
+             fontsize=12, fontweight='bold')
+
+consecutive = np.diff(datetime_utc) == np.timedelta64(1, 'h')
+gap_indices = np.flatnonzero(~consecutive) + 1
+plot_datetime = np.insert(datetime_utc, gap_indices, datetime_utc[gap_indices])
+
+# Subplot 1: Wind Speed at 50m
+ax1.plot(plot_datetime, np.insert(wind_speed, gap_indices, np.nan), color='blue', label='Wind Speed at 50m', linewidth=1)
+ax1.set_ylabel('Wind Speed (m/s)', fontsize=11)
+ax1.legend(loc='upper left')
+
+# Subplot 2: Temperature at 50m
+ax2.plot(plot_datetime, np.insert(temperature, gap_indices, np.nan), color='red', label='Temperature at 50m', linewidth=1)
+ax2.set_ylabel('Temperature (°C)', fontsize=11)
+ax2.legend(loc='upper left')
+# Subplot 3: Turbulence intensity at 50m
+ax3.plot(plot_datetime, np.insert(turbulence_intensity, gap_indices, np.nan), color='purple', label='Turbulence Intensity at 50m', linewidth=1)
+ax3.set_ylabel('Turbulence Intensity', fontsize=11)
+ax3.legend(loc='upper left')
+
+# Use RdYlGn colormap for smooth gradient from red (low) to yellow (medium) to green (high)
+cmap = plt.cm.RdYlGn
+norm = mcolors.Normalize(vmin=0, vmax=1)
+
+def plot_kde_timeline(ax, values, ylabel):
+    finite = np.isfinite(values)
+    value_norm = mcolors.Normalize(vmin=values[finite].min(), vmax=values[finite].max())
+    normalized = value_norm(values)
+    dates = mdates.date2num(datetime_utc)
+    points = np.column_stack((dates, values))
+    segments = np.stack((points[:-1], points[1:]), axis=1)
+    valid_segments = finite[:-1] & finite[1:] & consecutive
+    lines = LineCollection(segments[valid_segments], cmap=cmap, norm=norm, linewidth=1.5)
+    lines.set_array(normalized[:-1][valid_segments])
+    ax.add_collection(lines)
+    ax.update_datalim(points[finite])
+    ax.autoscale_view()
+    ax.plot([], [], color=cmap(0.7), label='KDE values')
+    ax.set_ylabel(ylabel, fontsize=11)
+    ax.legend(loc='upper left')
+
+plot_kde_timeline(ax4, kde_line_values, 'Wind Sp & Temp; KDE')
+plot_kde_timeline(ax5, kde_ti_values, 'Wind Sp & Tub Int; KDE')
+ax5.set_xlabel('Month (UTC)', fontsize=11)
+ax5.xaxis.set_major_formatter(mdates.DateFormatter('%b'))
+ax5.xaxis.set_major_locator(mdates.MonthLocator())
+for ax in (ax1, ax2, ax3, ax4, ax5):
+    ax.grid(True, alpha=0.3)
+
+# Add colorbar to show gradient scale
+sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
+sm.set_array([])
+cbar = fig.colorbar(sm, ax=(ax1, ax2, ax3, ax4, ax5), orientation='horizontal', pad=0.06, fraction=0.04)
+cbar.set_label('KDE normalized within each series (0=Low, 1=High)', fontsize=10)
+
+# Align all subplots to have the same x-axis limits
+x_min = datetime_utc.min()
+x_max = datetime_utc.max()
+ax5.set_xlim(x_min, x_max)
+
+plt.show()
+
+#########################################################
