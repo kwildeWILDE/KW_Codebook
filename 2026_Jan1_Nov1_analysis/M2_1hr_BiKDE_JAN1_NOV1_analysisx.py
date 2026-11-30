@@ -512,6 +512,6 @@ csv_data['H wind speed-temperature covariance'] = H[0, 1]
 csv_data['H temperature variance'] = H[1, 1]
 
 csv_name = '2026_Jan1_Nov1_wind_temp_ti_kde_50m.csv'
-csv_path = f'C:/Users/kwilde/OneDrive - NLR/Documents/GitHub/KW_Codebook/2026_Jan1_Nov1_analysis/{csv_name}'
+csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), csv_name)
 csv_data.to_csv(csv_path, index=False)
 print(f"Saved {len(csv_data)} observations to {os.path.abspath(csv_path)}")
