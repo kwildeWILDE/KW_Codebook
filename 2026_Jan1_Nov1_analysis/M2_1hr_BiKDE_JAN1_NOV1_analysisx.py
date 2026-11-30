@@ -299,4 +299,77 @@ ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, fontsize=11, vertic
 plt.show()
 
 #######################################################################################
+# Do the same split postive and negative Ri KDE anlysis but for wind speed and turbulence intensity at 50m
+# 'Avg Turbulence Intensity @ 50m'
+
+turbulence_intensity_50m = ds_m2_filtered['Avg Turbulence Intensity @ 50m']
+
+# Split into positive and negative Ri regimes
+turbulence_intensity_negative_Ri = turbulence_intensity_50m[negative_Ri_mask]
+turbulence_intensity_positive_Ri = turbulence_intensity_50m[positive_Ri_mask]
+wind_speed_negative_Ri = wind_speed[negative_Ri_mask]
+wind_speed_positive_Ri = wind_speed[positive_Ri_mask]
+
+# Now you can create separate KDE plots for negative and positive Ri regimes
+# Example for negative Ri regime
+kde_negative_Ri = gaussian_kde(np.vstack([wind_speed_negative_Ri, turbulence_intensity_negative_Ri]))
+wind_speed_grid_neg = np.linspace(wind_speed_negative_Ri.min(), wind_speed_negative_Ri.max(), 100)
+turbulence_intensity_grid_neg = np.linspace(turbulence_intensity_negative_Ri.min(), turbulence_intensity_negative_Ri.max(), 100)
+W_neg, TI_neg = np.meshgrid(wind_speed_grid_neg, turbulence_intensity_grid_neg)
+positions_neg = np.vstack([W_neg.ravel(), TI_neg.ravel()])
+kde_values_neg = kde_negative_Ri(positions_neg).reshape(W_neg.shape)
+
+# Create a single figure with both subplots side-by-side
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 7), constrained_layout=True)
+fig.suptitle('2D KDE of Wind Speed and Turbulence Intensity at 50m Height (Jan 1 - Nov 1 2026) Positive and Negative Ri')
+
+# Negative Ri regime (left subplot)
+kde_negative_Ri = gaussian_kde(np.vstack([wind_speed_negative_Ri, turbulence_intensity_negative_Ri]))
+wind_speed_grid_neg = np.linspace(wind_speed_negative_Ri.min(), wind_speed_negative_Ri.max(), 100)
+turbulence_intensity_grid_neg = np.linspace(turbulence_intensity_negative_Ri.min(), turbulence_intensity_negative_Ri.max(), 100)
+W_neg, TI_neg = np.meshgrid(wind_speed_grid_neg, turbulence_intensity_grid_neg)
+positions_neg = np.vstack([W_neg.ravel(), TI_neg.ravel()])
+kde_values_neg = kde_negative_Ri(positions_neg).reshape(W_neg.shape)
+
+kde_positive_Ri = gaussian_kde(np.vstack([wind_speed_positive_Ri, turbulence_intensity_positive_Ri]))
+wind_speed_grid_pos = np.linspace(wind_speed_positive_Ri.min(), wind_speed_positive_Ri.max(), 100)
+turbulence_intensity_grid_pos = np.linspace(turbulence_intensity_positive_Ri.min(), turbulence_intensity_positive_Ri.max(), 100)
+W_pos, TI_pos = np.meshgrid(wind_speed_grid_pos, turbulence_intensity_grid_pos)
+positions_pos = np.vstack([W_pos.ravel(), TI_pos.ravel()])
+kde_values_pos = kde_positive_Ri(positions_pos).reshape(W_pos.shape)
+
+plt.sca(ax1)
+ax1.scatter(wind_speed_negative_Ri, turbulence_intensity_negative_Ri, c='blue', label='Raw Data', alpha=0.3, s=3)
+filled_contours_neg = ax1.contourf(W_neg, TI_neg, kde_values_neg, levels=20, cmap='viridis', alpha=0.7)
+contour_lines_neg = ax1.contour(W_neg, TI_neg, kde_values_neg, levels=filled_contours_neg.levels, colors='white', linewidths=0.5)
+colorbar_neg = plt.colorbar(filled_contours_neg, ax=ax1)
+colorbar_neg.add_lines(contour_lines_neg)
+colorbar_neg.set_label('Probability density [1 / ((m/s) * (m/s))]')
+ax1.set_xlabel('Wind Speed at 50m (m/s)')
+ax1.set_ylabel('Turbulence Intensity at 50m (m/s)')
+ax1.set_box_aspect(1)
+ax1.legend(loc='upper left')
+# Add text box for Negative Ri label
+ax1.text(0.98, 0.02, 'Negative Ri', transform=ax1.transAxes, fontsize=11, verticalalignment='bottom', 
+         horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+
+# Positive Ri regime (right subplot)
+plt.sca(ax2)
+ax2.scatter(wind_speed_positive_Ri, turbulence_intensity_positive_Ri, c='red', label='Raw Data', alpha=0.3, s=3)
+filled_contours_pos = ax2.contourf(W_pos, TI_pos, kde_values_pos, levels=20, cmap='viridis', alpha=0.7)
+contour_lines_pos = ax2.contour(W_pos, TI_pos, kde_values_pos, levels=filled_contours_pos.levels, colors='white', linewidths=0.5)
+colorbar_pos = plt.colorbar(filled_contours_pos, ax=ax2)
+colorbar_pos.add_lines(contour_lines_pos)
+colorbar_pos.set_label('Probability density [1 / ((m/s) * (m/s))]')
+ax2.set_xlabel('Wind Speed at 50m (m/s)')
+ax2.set_ylabel('Turbulence Intensity at 50m (m/s)')
+ax2.set_box_aspect(1)
+ax2.legend(loc='upper left')
+# Add text box for Positive Ri label
+ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, fontsize=11, verticalalignment='bottom', 
+         horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+
+plt.show()
+
+###############################################################################################################################
 
