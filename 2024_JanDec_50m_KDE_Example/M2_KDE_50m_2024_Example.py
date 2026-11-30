@@ -92,7 +92,8 @@ ds_m2_filtered = ds_m2.copy()
 print("Filtered dataset created." , ds_m2_filtered.head())
 print("Number of data points in filtered dataset:", len(ds_m2_filtered))
 ################################################################
-## Now that we have the data pulled and filtered, let's try to apply a KDE equation to wind speed and temperature at height 50m 
+## Now that we have the data pulled and filtered, let's try to apply a KDE equation 
+# to wind speed and temperature at height 50m 
 
 # KDE requires a finite wind speed and temperature for each observation.
 kde_columns = ['Avg Avg Wind Speed @ 50m [m/s]', 'Avg Temperature @ 50m [deg C]']
