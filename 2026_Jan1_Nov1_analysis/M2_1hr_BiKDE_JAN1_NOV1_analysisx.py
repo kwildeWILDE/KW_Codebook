@@ -63,10 +63,12 @@ ds_m2 = ds_m2.loc[good_quality_mask]
 ds_m2 = ds_m2.replace(-99999, np.nan)
 
 # Remove complete runs of three or more hourly readings that are flat in any variable.
+# NOTE: THE SPECIFIC HUMIDITY IS AT 2m height, while other variables are at 50m
 flat_threshold = 3  # consecutive hourly readings
 flat_tolerance = 1e-6
 flat_columns = [
     'Avg Temperature @ 50m [deg C]',
+    'Avg Specific Humidity [g/Kg]',
     'Avg Avg Wind Speed @ 50m [m/s]',
     'Avg Turbulence Intensity @ 50m',
     'Avg Richardson Number (2-50m)',
@@ -300,6 +302,55 @@ ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, fontsize=11, vertic
 plt.show()
 
 #######################################################################################
+#Do the same split positive and negative Ri KDE analysis but for temperature (at 50 m) and specific humidity at 2m
+temperature_50m = ds_m2_filtered['Avg Temperature @ 50m']
+specific_humidity_2m = ds_m2_filtered['Avg Specific Humidity [g/Kg]']
+
+# Split into positive and negative Ri regimes
+temperature_negative_Ri = temperature_50m[negative_Ri_mask]
+temperature_positive_Ri = temperature_50m[positive_Ri_mask]
+specific_humidity_negative_Ri = specific_humidity_2m[negative_Ri_mask]
+specific_humidity_positive_Ri = specific_humidity_2m[positive_Ri_mask]
+
+# Now you can create separate KDE plots for negative and positive Ri regimes
+# Example for negative Ri regime
+kde_negative_Ri = gaussian_kde(np.vstack([temperature_negative_Ri, specific_humidity_negative_Ri]))
+temperature_grid_neg = np.linspace(temperature_negative_Ri.min(), temperature_negative_Ri.max(), 100)
+specific_humidity_grid_neg = np.linspace(specific_humidity_negative_Ri.min(), specific_humidity_negative_Ri.max(), 100)
+T_neg, SH_neg = np.meshgrid(temperature_grid_neg, specific_humidity_grid_neg)
+positions_neg = np.vstack([T_neg.ravel(), SH_neg.ravel()])
+kde_values_neg = kde_negative_Ri(positions_neg).reshape(T_neg.shape)
+
+# Example for positive Ri regime
+kde_positive_Ri = gaussian_kde(np.vstack([temperature_positive_Ri, specific_humidity_positive_Ri]))
+temperature_grid_pos = np.linspace(temperature_positive_Ri.min(), temperature_positive_Ri.max(), 100)
+specific_humidity_grid_pos = np.linspace(specific_humidity_positive_Ri.min(), specific_humidity_positive_Ri.max(), 100)
+T_pos, SH_pos = np.meshgrid(temperature_grid_pos, specific_humidity_grid_pos)
+positions_pos = np.vstack([T_pos.ravel(), SH_pos.ravel()])
+kde_values_pos = kde_positive_Ri(positions_pos).reshape(T_pos.shape)
+
+# Create a single figure with both subplots side-by-side for temperature and specific humidity
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 7), constrained_layout=True)
+fig.suptitle('2D KDE of Temperature at 50m and Specific Humidity at 2m (Jan 1 - Nov 1 2026) Positive and Negative Ri')
+
+# Negative Ri regime
+cf1 = ax1.contourf(T_neg, SH_neg, kde_values_neg, levels=100, cmap='viridis')
+ax1.set_title('Negative Ri')
+ax1.set_xlabel('Temperature @ 50m [°C]')
+ax1.set_ylabel('Specific Humidity @ 2m [g/Kg]')
+fig.colorbar(cf1, ax=ax1)
+
+# Positive Ri regime
+cf2 = ax2.contourf(T_pos, SH_pos, kde_values_pos, levels=100, cmap='viridis')
+ax2.set_title('Positive Ri')
+ax2.set_xlabel('Temperature @ 50m [°C]')
+ax2.set_ylabel('Specific Humidity @ 2m [g/Kg]')
+fig.colorbar(cf2, ax=ax2)
+
+plt.show()
+
+
+#######################################################################################
 # Do the same split postive and negative Ri KDE anlysis but for wind speed and turbulence intensity at 50m
 # 'Avg Turbulence Intensity @ 50m'
 
@@ -373,7 +424,7 @@ ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, fontsize=11, vertic
 plt.show()
 
 ###############################################################################################################################
-# on the same plot make subplots of the timeseries for wind speed, temperature, and turbulence intensity at 50 m 
+# on the same plot make subplots of the timeseries for wind speed, temperature, and turbulence intensity at 50 m and the specific humidity at 2m,
 # and the addition of subplots of timeline of the KDE values from the overall (inlcuding both the positive and negative Ri regimes) 
 # from the wind speed and temperature bi-kde analysis and the wind speed and turbulence intensity bi-kde analysis
 
@@ -387,6 +438,8 @@ datetime_utc = ds_m2_filtered_sorted['datetime_utc'].values
 wind_speed = ds_m2_filtered_sorted['Avg Avg Wind Speed @ 50m [m/s]'].values
 temperature = ds_m2_filtered_sorted['Avg Temperature @ 50m [deg C]'].values
 turbulence_intensity = ds_m2_filtered_sorted['Avg Turbulence Intensity @ 50m'].values
+specific_humidity = ds_m2_filtered_sorted['Avg Specific Humidity [g/Kg]'].values
+
 kde_line_values = ds_m2_filtered_sorted['kde_value'].values
 
 # Calculate the overall wind speed and turbulence intensity KDE for finite pairs.
@@ -398,6 +451,16 @@ kde_ti = gaussian_kde(ti_pairs[:, valid_ti_pairs], bw_method='silverman')
 kde_ti_values = np.full(len(datetime_utc), np.nan)
 kde_ti_values[valid_ti_pairs] = kde_ti(ti_pairs[:, valid_ti_pairs])
 ds_m2_filtered_sorted['kde_ti_value'] = kde_ti_values
+
+#also get the temperature and specific humidity KDE for finite pairs.
+ts_pairs = np.vstack([temperature, specific_humidity])
+valid_ts_pairs = np.isfinite(ts_pairs).all(axis=0)
+if valid_ts_pairs.sum() < 3:
+    raise ValueError("At least three finite temperature and specific humidity pairs are required for a 2D KDE.")
+kde_ts = gaussian_kde(ts_pairs[:, valid_ts_pairs], bw_method='silverman')
+kde_sh_values = np.full(len(datetime_utc), np.nan)
+kde_sh_values[valid_ts_pairs] = kde_ts(ts_pairs[:, valid_ts_pairs])
+ds_m2_filtered_sorted['kde_sh_value'] = kde_sh_values
 
 # Calculate which months have the lowest and highest wind speed/temperature KDE values.
 ds_m2_filtered_sorted['month'] = pd.to_datetime(ds_m2_filtered_sorted['datetime_utc']).dt.month
@@ -413,15 +476,14 @@ print(f"Month with highest mean wind speed/temperature KDE value: {month_highest
 print(f"Month with lowest mean wind speed/temperature KDE value: {month_lowest_kde} ({min_kde:.6e})")
 
 # Create figure with subplots
-fig, (ax1, ax2, ax3, ax4, ax5) = plt.subplots(
-    5, 1, figsize=(16, 14), sharex=True, constrained_layout=True
+fig, (ax1, ax2, ax3, ax4, ax5, ax6) = plt.subplots(
+    6, 1, figsize=(16, 14), sharex=True, constrained_layout=True
 )
-fig.suptitle('Time Series: Wind Speed, Temperature, Turbulence Intensity, and KDE Values at 50m (Jan 1 - Nov 1, 2026)',
-             fontsize=12, fontweight='bold')
 
 consecutive = np.diff(datetime_utc) == np.timedelta64(1, 'h')
 gap_indices = np.flatnonzero(~consecutive) + 1
 plot_datetime = np.insert(datetime_utc, gap_indices, datetime_utc[gap_indices])
+
 
 # Subplot 1: Wind Speed at 50m
 ax1.plot(plot_datetime, np.insert(wind_speed, gap_indices, np.nan), color='blue', label='Wind Speed at 50m', linewidth=1)
@@ -436,6 +498,13 @@ ax2.legend(loc='upper left')
 ax3.plot(plot_datetime, np.insert(turbulence_intensity, gap_indices, np.nan), color='purple', label='Turbulence Intensity at 50m', linewidth=1)
 ax3.set_ylabel('Turbulence Intensity', fontsize=11)
 ax3.legend(loc='upper left')
+
+# Subplot 4: Specific Humidity at 2m
+ax4.plot(plot_datetime, np.insert(specific_humidity, gap_indices, np.nan), color='green', label='Specific Humidity at 2m', linewidth=1)
+ax4.set_ylabel('Specific Humidity (g/Kg)', fontsize=11)
+ax4.legend(loc='upper left')
+fig.suptitle('Time Series: Wind Speed, Temperature, Turbulence Intensity, Specific Humidity(2m), and KDE Values at 50m (Jan 1 - Nov 1, 2026)',
+             fontsize=12, fontweight='bold')
 
 # Use RdYlGn colormap for smooth gradient from red (low) to yellow (medium) to green (high)
 cmap = plt.cm.RdYlGn
@@ -460,22 +529,28 @@ def plot_kde_timeline(ax, values, ylabel):
 
 plot_kde_timeline(ax4, kde_line_values, 'Wind Sp & Temp; KDE')
 plot_kde_timeline(ax5, kde_ti_values, 'Wind Sp & Tub Int; KDE')
-ax5.set_xlabel('Month (UTC)', fontsize=11)
-ax5.xaxis.set_major_formatter(mdates.DateFormatter('%b'))
-ax5.xaxis.set_major_locator(mdates.MonthLocator())
-for ax in (ax1, ax2, ax3, ax4, ax5):
+plot_kde_timeline(ax6, kde_sh_values, 'Specific Humidity; KDE')
+ax6.set_xlabel('Month (UTC)', fontsize=11)
+ax6.xaxis.set_major_formatter(mdates.DateFormatter('%b'))
+ax6.xaxis.set_major_locator(mdates.MonthLocator())
+for ax in (ax1, ax2, ax3, ax4, ax5, ax6):
     ax.grid(True, alpha=0.3)
 
 # Add colorbar to show gradient scale
 sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
 sm.set_array([])
-cbar = fig.colorbar(sm, ax=(ax1, ax2, ax3, ax4, ax5), orientation='horizontal', pad=0.06, fraction=0.04)
+cbar = fig.colorbar(sm, ax=(ax1, ax2, ax3, ax4, ax5, ax6), orientation='horizontal', pad=0.06, fraction=0.04)
 cbar.set_label('KDE normalized within each series (0=Low, 1=High)', fontsize=10)
 
 # Align all subplots to have the same x-axis limits
 x_min = datetime_utc.min()
 x_max = datetime_utc.max()
+ax1.set_xlim(x_min, x_max)
+ax2.set_xlim(x_min, x_max)
+ax3.set_xlim(x_min, x_max)
+ax4.set_xlim(x_min, x_max)
 ax5.set_xlim(x_min, x_max)
+ax6.set_xlim(x_min, x_max)
 
 plt.show()
 
