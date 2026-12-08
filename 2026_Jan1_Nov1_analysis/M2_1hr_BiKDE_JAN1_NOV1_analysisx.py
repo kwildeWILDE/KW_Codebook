@@ -701,6 +701,7 @@ csv_data = ds_m2_filtered_sorted.loc[export_dates, [
     'kde_value',
     'kde_ti_value',
     'kde_sh_value',
+    'kde_ws_sh_value',
     'scipy_kde_value',
     'kde_absolute_difference',
 ]].rename(columns={
