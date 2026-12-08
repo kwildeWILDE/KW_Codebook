@@ -660,9 +660,6 @@ plot_kde_timeline(ax5, kde_ws_sh_values, 'WS + SH KDE', 'KDE')
 plot_kde_timeline(ax6, kde_line_values, 'WS + T KDE', 'KDE')
 plot_kde_timeline(ax7, kde_ti_values, 'WS + TI KDE', 'KDE')
 plot_kde_timeline(ax8, kde_ts_values, 'T + SH KDE', 'KDE')
-# plot_kde_timeline(ax6, kde_value, 'WS + T KDE', 'KDE')
-# plot_kde_timeline(ax7, kde_ti_value, 'WS + TI KDE', 'KDE')
-# plot_kde_timeline(ax8, kde_ts_value, 'T + SH KDE', 'KDE')
 
 ## double shcek if the correct KDE values are being used for each subplot
 
