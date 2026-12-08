@@ -362,8 +362,8 @@ plt.show()
 ######################################################################################
 #Do the same split positive and negative Ri KDE analysis for wind speed @ 50m and specific humidity at 2m
 
-wind_speed_50m = ds_m2_filtered['Wind Speed @ 50m']
-specific_humidity_2m = ds_m2_filtered['Specific Humidity @ 2m']
+wind_speed_50m = ds_m2_filtered['Avg Avg Wind Speed @ 50m [m/s]']
+specific_humidity_2m = ds_m2_filtered['Avg Specific Humidity [g/Kg]']
 
 # Split into positive and negative Ri regimes
 wind_speed_negative_Ri = wind_speed_50m[negative_Ri_mask]
@@ -614,24 +614,24 @@ ax4.set_ylabel('SH (g/Kg)', fontsize=10)
 ax4.legend(loc='upper left')
 
 # Subplot 5: Wind Speed/Specific Humidity KDE value
-ax5.plot(plot_datetime, np.insert(ds_m2_filtered_sorted['kde_ws_sh_value'].values, gap_indices, np.nan), color='orange', label='Wind Speed/Specific Humidity KDE', linewidth=1)
+ax5.plot(plot_datetime, np.insert(ds_m2_filtered_sorted['kde_ws_sh_value'].values, gap_indices, np.nan), linewidth=1)
 ax5.set_ylabel('KDE', fontsize=10)
 ax5.legend(loc='upper left')
 fig.suptitle('Time Series and Bivariate KDE Values (Jan 1 - Nov 1, 2026)',
              fontsize=12, fontweight='bold')
 
 # Subplot 6: Wind Speed/Temperature KDE value
-ax6.plot(plot_datetime, np.insert(ds_m2_filtered_sorted['kde_ws_t_value'].values, gap_indices, np.nan), color='cyan', label='Wind Speed/Temperature KDE', linewidth=1)
+ax6.plot(plot_datetime, np.insert(ds_m2_filtered_sorted['kde_value'].values, gap_indices, np.nan), linewidth=1)
 ax6.set_ylabel('KDE', fontsize=10)
 ax6.legend(loc='upper left')
 
 # Subplot 7: Wind Speed/Turbulence Intensity KDE value
-ax7.plot(plot_datetime, np.insert(ds_m2_filtered_sorted['kde_ws_ti_value'].values, gap_indices, np.nan), color='magenta', label='Wind Speed/Turbulence Intensity KDE', linewidth=1)
+ax7.plot(plot_datetime, np.insert(ds_m2_filtered_sorted['kde_ti_value'].values, gap_indices, np.nan), linewidth=1)
 ax7.set_ylabel('KDE', fontsize=10)
 ax7.legend(loc='upper left')
 
 # Subplot 8: Temperature/Specific Humidity KDE value
-ax8.plot(plot_datetime, np.insert(ds_m2_filtered_sorted['kde_t_sh_value'].values, gap_indices, np.nan), color='brown', label='Temperature/Specific Humidity KDE', linewidth=1)
+ax8.plot(plot_datetime, np.insert(ds_m2_filtered_sorted['kde_ts_value'].values, gap_indices, np.nan), linewidth=1)
 ax8.set_ylabel('KDE', fontsize=10)
 ax8.legend(loc='upper left')
 
@@ -657,9 +657,12 @@ def plot_kde_timeline(ax, values, ylabel, label):
     ax.legend(loc='upper left')
 
 plot_kde_timeline(ax5, kde_ws_sh_values, 'WS + SH KDE', 'KDE')
-plot_kde_timeline(ax6, kde_ws_t_values, 'WS + T KDE', 'KDE')
+plot_kde_timeline(ax6, kde_line_values, 'WS + T KDE', 'KDE')
 plot_kde_timeline(ax7, kde_ti_values, 'WS + TI KDE', 'KDE')
-plot_kde_timeline(ax8, kde_sh_values, 'T + SH KDE', 'KDE')
+plot_kde_timeline(ax8, kde_ts_values, 'T + SH KDE', 'KDE')
+# plot_kde_timeline(ax6, kde_value, 'WS + T KDE', 'KDE')
+# plot_kde_timeline(ax7, kde_ti_value, 'WS + TI KDE', 'KDE')
+# plot_kde_timeline(ax8, kde_ts_value, 'T + SH KDE', 'KDE')
 
 ## double shcek if the correct KDE values are being used for each subplot
 
@@ -708,7 +711,8 @@ csv_data = ds_m2_filtered_sorted.loc[export_dates, [
     'Avg Turbulence Intensity @ 50m': 'Turbulence Intensity at 50m',
     'kde_value': 'WindSP & Temp KDE',
     'kde_ti_value': 'WindSP & Turb Int KDE',
-    'kde_sh_value': 'Temp & Spec Hum KDE',
+    'kde_sh_value': 'Temp & SH KDE',
+    'kde_ws_sh_value': 'WS & SH KDE',
     'scipy_kde_value': 'SciPy KDE',
     'kde_absolute_difference': 'KDE absolute difference',
 })
