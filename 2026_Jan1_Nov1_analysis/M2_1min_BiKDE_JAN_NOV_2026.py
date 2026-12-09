@@ -111,10 +111,9 @@ if not (np.isfinite(wind_speed_threshold) and wind_speed_threshold > 0
 ds_m2_filtered['drastic_wind_speed_change'] = wind_speed_std > wind_speed_threshold
 ds_m2_filtered['drastic_wind_direction_change'] = wind_direction_std > wind_direction_threshold
 
-# We can also create a correlation coefficent (standardized joint varaibility scorce) for the changes in wind speed and direction
-wind_corre = np.cov(wind_speed_std, wind_direction_std) / (wind_speed_std.std() * wind_direction_std.std())
-print("Correlation coefficient (standardized joint variability score) for wind speed and direction changes:", wind_corre)
-
+# Joint Variability Score - is not a formal term, but it refers to the COVARIANCE or the CORRELATION
+# - the two standard metrics that quantify how two random variables (wind speed and wind direction) vary together.
+# in a bivariate context, covariance measures how two variables change together, while correlation standardizes this measure to a range between -1 and 1.
 
 # Normalize each standard deviation by twice its mean, then take the smaller
 # ratio so that one large value cannot hide a small value in the other series.
@@ -167,3 +166,22 @@ ax5.legend()
 plt.show()
 
 ##############################################################################
+# With the joint variability score for wind speed and direction, we can now also 
+# identify periods where both wind speed and direction exhibit significant variability.
+# This can be useful for detecting turbulent conditions or rapid changes in wind patterns.
+
+# we can create an output .csv file containg the UTC time, the wind speed, direction, their stds, and the joint variability score.
+output_df = pd.DataFrame({
+    'datetime_utc': ds_m2_filtered['datetime_utc'],
+    'wind_speed': ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'],
+    'wind_direction': ds_m2_filtered['Avg Wind Direction @ 50m [deg]'],
+    'wind_speed_std': wind_speed_std,
+    'wind_direction_std': wind_direction_std,
+    'combined_WinSpDir_change': ds_m2_filtered['combined_WinSpDir_change']
+})
+
+csv_name = '2026_JanNov_1min_wind_variability.csv'
+csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), csv_name)
+output_df.to_csv(csv_path, index=False)
+
+print(f'Wind variability data saved to {csv_path}')
