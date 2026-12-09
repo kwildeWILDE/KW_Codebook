@@ -99,7 +99,7 @@ print("Number of data points in filtered dataset:", len(ds_m2_filtered))
 
 ################################################################################
 # Now the we have the data pulled and filterewd, we can now proceed with further analysis on the filtered dataset.
-# Lets starts by creating a varaible of drastic changes in wind speed and direction (@ 50m) using the standard deviation columns
+# Identify high wind speed and direction variability using the standard deviation columns.
 wind_speed_std = ds_m2_filtered['Avg Wind Speed (std dev) @ 50m [m/s]']
 wind_direction_std = ds_m2_filtered['Avg Wind Direction (std dev) @ 50m [deg]']
 wind_speed_threshold = 2 * wind_speed_std.mean()
@@ -111,14 +111,13 @@ if not (np.isfinite(wind_speed_threshold) and wind_speed_threshold > 0
 ds_m2_filtered['drastic_wind_speed_change'] = wind_speed_std > wind_speed_threshold
 ds_m2_filtered['drastic_wind_direction_change'] = wind_direction_std > wind_direction_threshold
 
-# Joint Variability Score - is not a formal term, but it refers to the COVARIANCE or the CORRELATION
-# - the two standard metrics that quantify how two random variables (wind speed and wind direction) vary together.
-# in a bivariate context, covariance measures how two variables change together, while correlation standardizes this measure to a range between -1 and 1.
-
-# Normalize each standard deviation by twice its mean, then take the smaller
-# ratio so that one large value cannot hide a small value in the other series.
-# A score above 1 means both thresholds are exceeded in the same observation;
-# missing values remain missing. This measures variability, not minute-to-minute change.
+# Divide each observation's standard deviations by their respective thresholds
+# (twice the corresponding column mean). The smaller ratio is the joint score,
+# so a large value in one variable cannot compensate for a small value in the other.
+# A score above 1 means both thresholds are exceeded in the same observation.
+# For example, ratios of 3 and 0.5 give a score of 0.5, not a simultaneous peak.
+# Missing inputs yield a missing score. This is not covariance or correlation,
+# and measures within-observation variability, not change between consecutive minutes.
 ds_m2_filtered['combined_WinSpDir_change'] = np.minimum(
     wind_speed_std / wind_speed_threshold,
     wind_direction_std / wind_direction_threshold,
