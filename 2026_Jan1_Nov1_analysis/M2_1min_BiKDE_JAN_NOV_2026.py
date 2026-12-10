@@ -102,11 +102,16 @@ print("Number of data points in filtered dataset:", len(ds_m2_filtered))
 # Identify high wind speed and direction variability using the standard deviation columns.
 wind_speed_std = ds_m2_filtered['Avg Wind Speed (std dev) @ 50m [m/s]']
 wind_direction_std = ds_m2_filtered['Avg Wind Direction (std dev) @ 50m [deg]']
-wind_speed_threshold = 2 * wind_speed_std.mean()
-wind_direction_threshold = 2 * wind_direction_std.mean()
-if not (np.isfinite(wind_speed_threshold) and wind_speed_threshold > 0
-        and np.isfinite(wind_direction_threshold) and wind_direction_threshold > 0):
-    raise ValueError("Both wind standard-deviation thresholds must be finite and greater than zero.")
+wind_speed_threshold = 2 * wind_speed_std.rolling(window = 60).mean()
+wind_direction_threshold = 2 * wind_direction_std.rolling(window = 60).mean()
+# Rolling thresholds are Series. Windows that are incomplete, non-finite or average
+# to zero have no meaningful threshold, so mark them missing (flags False, score NaN).
+wind_speed_threshold = wind_speed_threshold.where(np.isfinite(wind_speed_threshold) & (wind_speed_threshold > 0))
+wind_direction_threshold = wind_direction_threshold.where(np.isfinite(wind_direction_threshold) & (wind_direction_threshold > 0))
+if wind_speed_threshold.isna().all() or wind_direction_threshold.isna().all():
+    raise ValueError("No valid rolling wind standard-deviation thresholds were found.")
+print("Rows without a valid threshold (speed, direction):",
+      wind_speed_threshold.isna().sum(), wind_direction_threshold.isna().sum())
 
 ds_m2_filtered['drastic_wind_speed_change'] = wind_speed_std > wind_speed_threshold
 ds_m2_filtered['drastic_wind_direction_change'] = wind_direction_std > wind_direction_threshold
@@ -118,10 +123,32 @@ ds_m2_filtered['drastic_wind_direction_change'] = wind_direction_std > wind_dire
 # For example, ratios of 3 and 0.5 give a score of 0.5, not a simultaneous peak.
 # Missing inputs yield a missing score. This is not covariance or correlation,
 # and measures within-observation variability, not change between consecutive minutes.
-ds_m2_filtered['combined_WinSpDir_change'] = np.minimum(
-    wind_speed_std / wind_speed_threshold,
-    wind_direction_std / wind_direction_threshold,
-)
+# ds_m2_filtered['combined_WinSpDir_change'] = np.minimum(
+#     wind_speed_std / wind_speed_threshold,
+#     wind_direction_std / wind_direction_threshold,
+# )
+##########################################
+# Another method to try to quantify the joint wind speed and direction (vector) strength of change
+# Is by using a 2D Euclidean vector step-change magnitude, combining the wind speed and direction changes.
+# The 2D Euclidean vector-step change equation, describes how a point or object moves from an intial position to a new position 
+# in a 2D plane over a single discrete step (time)
+# For a minute by minute analysis, compute the vector difference between consecutive wind observations.
+
+# conver the the wind speed and direction rows into u,v components, 
+# u = East west , v = North- south axes:
+
+u_vec = ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'] * np.sin(np.deg2rad(ds_m2_filtered['Avg Wind Direction @ 50m [deg]']))
+v_vec = ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'] * np.cos(np.deg2rad(ds_m2_filtered['Avg Wind Direction @ 50m [deg]']))
+
+u_step_change = u_vec.diff()
+v_step_change = v_vec.diff()
+vector_comb_change = np.sqrt(u_step_change**2 + v_step_change**2)
+# Only consecutive minutes are a valid step; steps across data gaps are set to NaN.
+vector_comb_change = vector_comb_change.where(ds_m2_filtered['datetime_utc'].diff() == pd.Timedelta(minutes=1))
+ds_m2_filtered['vector_comb_change'] = vector_comb_change
+
+vector_chang_thres = vector_comb_change.mean() + 2 * vector_comb_change.std()
+ds_m2_filtered['vector_shift_event'] = vector_comb_change > vector_chang_thres
 
 ########################################## 
 # To double check if the combine column values make sense, 
@@ -147,19 +174,19 @@ ax2.set_title('Wind Direction @ 50m')
 ax2.legend()
 
 ax3.plot(plot_datetime, np.insert(wind_speed_std.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='blue', label='Wind Speed Standard Deviation')
-ax3.axhline(wind_speed_threshold, color='black', linestyle='--', label=f'Threshold: {wind_speed_threshold:.2f} m/s')
+ax3.plot(plot_datetime, np.insert(wind_speed_threshold.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='Rolling threshold (60 min x rolling mean, m/s)')
 ax3.set_ylabel('Speed std dev (m/s)')
 ax3.legend()
 
 ax4.plot(plot_datetime, np.insert(wind_direction_std.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='red', label='Wind Direction Standard Deviation')
-ax4.axhline(wind_direction_threshold, color='black', linestyle='--', label=f'Threshold: {wind_direction_threshold:.2f} degrees')
+ax4.plot(plot_datetime, np.insert(wind_direction_threshold.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='Rolling threshold (60 min x rolling mean, degrees)')
 ax4.set_ylabel('Direction std dev (deg)')
 ax4.legend()
 
-ax5.plot(ds_m2_filtered['datetime_utc'], ds_m2_filtered['combined_WinSpDir_change'], linestyle='none', marker='.', markersize=2, color='purple', label='Joint variability score')
-ax5.axhline(1, color='black', linestyle='--', label='Both thresholds exceeded above 1')
+ax5.plot(plot_datetime, np.insert(vector_comb_change.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='purple', linewidth=0.8, label='2D vector step change')
+ax5.axhline(vector_chang_thres, color='black', linestyle='--', label=f'Threshold (mean + 2 std): {vector_chang_thres:.2f} m/s')
 ax5.set_xlabel('Datetime (UTC)')
-ax5.set_ylabel('Joint variability score')
+ax5.set_ylabel('Vector step change (m/s)')
 ax5.legend()
 
 plt.show()
@@ -176,7 +203,8 @@ output_df = pd.DataFrame({
     'wind_direction': ds_m2_filtered['Avg Wind Direction @ 50m [deg]'],
     'wind_speed_std': wind_speed_std,
     'wind_direction_std': wind_direction_std,
-    'combined_WinSpDir_change': ds_m2_filtered['combined_WinSpDir_change']
+    'vector_comb_change': ds_m2_filtered['vector_comb_change'],
+    'vector_shift_event': ds_m2_filtered['vector_shift_event']
 })
 
 csv_name = '2026_JanNov_1min_wind_variability.csv'
