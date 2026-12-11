@@ -150,6 +150,12 @@ ds_m2_filtered['vector_comb_change'] = vector_comb_change
 vector_chang_thres = vector_comb_change.mean() + 2 * vector_comb_change.std()
 ds_m2_filtered['vector_shift_event'] = vector_comb_change > vector_chang_thres
 
+# Get the absolute value of the change of the wind speed and direction 
+abs_ws_chng = ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'].diff().abs()
+abs_wd_chng = ds_m2_filtered['Avg Wind Direction @ 50m [deg]'].diff().abs()
+ds_m2_filtered['abs_ws_chng'] = abs_ws_chng
+ds_m2_filtered['abs_wd_chng'] = abs_wd_chng
+
 ########################################## 
 # To double check if the combine column values make sense, 
 # we can make a time sereis plot of the wind speed, direction, and the combined wind change
@@ -200,7 +206,9 @@ plt.show()
 output_df = pd.DataFrame({
     'datetime_utc': ds_m2_filtered['datetime_utc'],
     'wind_speed': ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'],
+    'abs_ws_chng': ds_m2_filtered['abs_ws_chng'],
     'wind_direction': ds_m2_filtered['Avg Wind Direction @ 50m [deg]'],
+    'abs_wd_chng': ds_m2_filtered['abs_wd_chng'],
     'wind_speed_std': wind_speed_std,
     'wind_direction_std': wind_direction_std,
     'vector_comb_change': ds_m2_filtered['vector_comb_change'],
