@@ -134,7 +134,7 @@ ds_m2_filtered['drastic_wind_direction_change'] = wind_direction_std > wind_dire
 # in a 2D plane over a single discrete step (time)
 # For a minute by minute analysis, compute the vector difference between consecutive wind observations.
 
-# conver the the wind speed and direction rows into u,v components, 
+# convert the the wind speed and direction rows into u,v components, 
 # u = East west , v = North- south axes:
 
 u_vec = ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'] * np.sin(np.deg2rad(ds_m2_filtered['Avg Wind Direction @ 50m [deg]']))
