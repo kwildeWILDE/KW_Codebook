@@ -92,3 +92,37 @@ print("Number of data points after flat filter:", len(ds_m2))
 ds_m2_filtered = ds_m2.sort_values('datetime_utc').copy()
 print("Filtered dataset created." , ds_m2_filtered.head())
 print("Number of data points in filtered dataset:", len(ds_m2_filtered))
+
+##############################################################
+# Resample into 10-minute intervals using the mean of the filtered data.
+ds_m2_10min = (
+    ds_m2_filtered
+    .set_index('datetime_utc')
+    .resample('10min')
+    .mean(numeric_only=True)
+    .reset_index()
+)
+print("Number of data points in 10-minute dataset:", len(ds_m2_10min))
+print(ds_m2_10min.head())
+
+##########################################################
+#Make the Wind Rose plot at 50 m for the 10-minute resampled dataset. 
+
+SPEED_BINS = np.arange(0, 26, 2) #fixed speed bins in 2 m/s increments by all months
+RMAX = ds_m2_10min['Avg Wind Speed @ 50m [m/s]'].max()
+
+fig = plt.figure(figsize=(12, 12))
+gs = fig.add_gridspec(4, 3, wspace=0.3, hspace=0.3)
+for i, month in enumerate(range(1, 11)):
+    mask = (ds_m2_10min['datetime_utc'].dt.month == month) & ds_m2_10min['Avg Wind Direction @ 50m [deg]'].notna() & ds_m2_10min['Avg Wind Speed @ 50m [m/s]'].notna()
+    ax = WindroseAxes(fig, gs[i // 3, i % 3].get_position(fig))
+    fig.add_axes(ax)
+    ax.bar(ds_m2_10min.loc[mask, 'Avg Wind Direction @ 50m [deg]'], ds_m2_10min.loc[mask, 'Avg Wind Speed @ 50m [m/s]'], normed=True, opening=0.8, edgecolor='white', bins=SPEED_BINS)
+    ax.set_ylim(0, RMAX)
+    ax.set_rgrids(np.linspace(0, RMAX, 5)[1:], labels=[f'{r:.0f}%' for r in np.linspace(0, RMAX, 5)[1:]])
+    ax.set_title(f'Month {month}, n = {mask.sum()}')
+    if i == 0:
+        ax.set_legend(title='Wind Speed [m/s]', loc='best', bbox_to_anchor=(-0.3, 1.0))
+fig.suptitle('M2 (10-min) Wind Rose at 50m - Monthly (Jan1-Oct31 2026, common scale)')
+plt.tight_layout()
+plt.show()
