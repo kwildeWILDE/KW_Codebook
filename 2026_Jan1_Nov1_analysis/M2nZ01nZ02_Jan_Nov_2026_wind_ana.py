@@ -116,4 +116,50 @@ print("Number of data points in 10-minute dataset:", len(ds_m2_10min))
 #########################################################################################
 # Pulling the z02 dataset
 
+# Pulling the wind data from the WDH s40.lidars
+#s40.lidar.z02.c0
+###PULLING THE DATA FROM THE S40.LIDAR.Z02.C0 FROM WDH ################
 
+dp_z02 = "C:/Users/kwilde/OneDrive - NLR/Documents/GitHub/KW_Codebook/WDH_Data/corsair"
+dfp_z02 = f"{dp_z02}//s40.lidar.z02.c0/order_c49108bd613c4728aa7bdb10e"
+
+#collect every NetCDF file in the directory, in order
+nc_files_z02 = sorted(glob.glob(f"{dfp_z02}/*.nc"))
+if not nc_files_z02:
+    raise FileNotFoundError(f"No NetCDF files found in directory: {dfp_z02}")
+
+#each file has a time cordinate, so combine them directly along it.
+ds_z02 = xr.open_mfdataset(nc_files_z02, combine='nested', concat_dim='time',
+                           data_vars='minimal', coords='minimal', compat='override')
+ds_z02 = ds_z02.isel(time=ds_z02['time'].notnull().values).sortby('time')
+ds_z02 = ds_z02.isel(time=~ds_z02.get_index('time').duplicated())
+
+print("Successfully loaded S40 LIDAR Z02 C0 data.")
+print(ds_z02.head(10))
+
+################################################################################
+# Pulling the Z01 dataset 
+
+##PULLING THE DATA FROM THE S40.LIDAR.Z01.C1 FROM WDH #######
+dp_z01 = "C:/Users/kwilde/OneDrive - NLR/Documents/GitHub/KW_Codebook/WDH_Data/corsair"
+dfp_z01 = f"{dp_z01}//s40.lidar.z01.c1/order_4bd91d738cb843c1858914989"
+
+#collect every NetCDF file in the directory, in order
+nc_files_z01 = sorted(glob.glob(f"{dfp_z01}/*.nc"))
+if not nc_files_z01:
+    raise FileNotFoundError(f"No NetCDF files found in directory: {dfp_z01}")
+
+#some files contain NaT times, which breaks by_coords' monotonic check,
+#so concatenate along time, drop NaT/duplicate times, then sort.
+ds_z01 = xr.open_mfdataset(nc_files_z01, combine='nested', concat_dim='time',
+                           data_vars='minimal', coords='minimal', compat='override')
+ds_z01 = ds_z01.isel(time=ds_z01['time'].notnull().values).sortby('time')
+ds_z01 = ds_z01.isel(time=~ds_z01.get_index('time').duplicated())
+
+print("Successfully loaded S40 LIDAR Z01 C1 data.")
+print(ds_z01.head())
+print('##' * 40)
+z01_time = ds_z01['time']
+print(z01_time)
+ds_z01['datetime'] = ('time', pd.to_datetime(ds_z01['time'].astype(str).values))
+print(ds_z01['datetime'])
