@@ -111,7 +111,7 @@ print(ds_m2_10min.head())
 SPEED_BINS = np.arange(0, 26, 2) #fixed speed bins in 2 m/s increments by all months
 RMAX = ds_m2_10min['Avg Wind Speed @ 50m [m/s]'].max()
 
-fig = plt.figure(figsize=(12, 12))
+fig = plt.figure(figsize=(13, 13))
 gs = fig.add_gridspec(4, 3, wspace=0.3, hspace=0.3)
 for i, month in enumerate(range(1, 11)):
     mask = (ds_m2_10min['datetime_utc'].dt.month == month) & ds_m2_10min['Avg Wind Direction @ 50m [deg]'].notna() & ds_m2_10min['Avg Wind Speed @ 50m [m/s]'].notna()
@@ -120,7 +120,7 @@ for i, month in enumerate(range(1, 11)):
     ax.bar(ds_m2_10min.loc[mask, 'Avg Wind Direction @ 50m [deg]'], ds_m2_10min.loc[mask, 'Avg Wind Speed @ 50m [m/s]'], normed=True, opening=0.8, edgecolor='white', bins=SPEED_BINS)
     ax.set_ylim(0, RMAX)
     ax.set_rgrids(np.linspace(0, RMAX, 5)[1:], labels=[f'{r:.0f}%' for r in np.linspace(0, RMAX, 5)[1:]])
-    ax.set_title(f'Month {month}, n = {mask.sum()}')
+    ax.set_title(f'Month {month}, n = {mask.sum()}', pad=2.5)
     if i == 0:
         ax.set_legend(title='Wind Speed [m/s]', loc='best', bbox_to_anchor=(-0.3, 1.0))
 fig.suptitle('M2 (10-min) Wind Rose at 50m - Monthly (Jan1-Oct31 2026, common scale)')
