@@ -163,3 +163,132 @@ z01_time = ds_z01['time']
 print(z01_time)
 ds_z01['datetime'] = ('time', pd.to_datetime(ds_z01['time'].astype(str).values))
 print(ds_z01['datetime'])
+######################################################################################
+#Now that the datasets are loaded, Let's double check that they all have 10 min intervals
+#and that the timestamps are aligned (if available) across the datasets.
+# When it comes to the M2 dataset, "re-sample" it as so that it has the same time interval as the Z01 and Z02 datasets (10 minutes)
+# Within the Z01 and Z02 datasets, ensure that the time intervals are consistent and any flat runs are masked.
+#for example, for the data with the timestamp as of 00:05 is the average of the data from 00:00 to 00:10. 
+# This can be achieved using the resample method in xarray, specifying the time interval and the aggregation function (mean).
+
+#double check that the resampling aligns with the desired 10-minute intervals for Z01 and Z02 datasets.
+#Check the sampling interval of each lidar dataset ('T' was removed in pandas; use 'min')
+t_z01 = ds_z01.get_index('time')
+t_z02 = ds_z02.get_index('time')
+print("Z01 interval counts:\n", pd.Series(t_z01).diff().value_counts().head())
+print("Z02 interval counts:\n", pd.Series(t_z02).diff().value_counts().head())
+
+#Check that Z01 and Z02 timestamps line up
+common = t_z01.intersection(t_z02)
+print(f"Z01: {len(t_z01)}, Z02: {len(t_z02)}, common timestamps: {len(common)}")
+print("Only in Z01:", len(t_z01.difference(t_z02)), "| Only in Z02:", len(t_z02.difference(t_z01)))
+
+
+
+#########################################################################################
+# Align Z01, Z02 and M2 onto one common 10-minute grid
+# Z02 is already on 10-min stamps; Z01 is ~30-min with irregular stamps (e.g. 21:39:46),
+# so snap Z01 to the nearest 10 min. M2 resampling uses left-edge labels.
+def valid_heights(da, hdim, min_count=1):
+    counts = da.notnull().sum('time').to_series()
+    return counts[counts >= min_count]
+
+z01_valid = valid_heights(ds_z01['WS'], 'height')
+z02_valid = valid_heights(ds_z02['wind_speed'], 'distance')
+print("Z01 heights with wind speed data (height m: valid samples):")
+print(z01_valid.to_string())
+print("Z02 heights with wind speed data (height m: valid samples):")
+print(z02_valid.to_string())
+print("Z01 valid heights:", list(z01_valid.index.astype(int)))
+print("Z02 valid heights:", list(z02_valid.index.astype(int)))
+
+def snap_to_grid(ds, freq='10min'):
+    new_t = pd.DatetimeIndex(ds.get_index('time')).round(freq)
+    ds = ds.assign_coords(time=new_t)
+    return ds.isel(time=~ds.get_index('time').duplicated())
+
+ds_z01_g = snap_to_grid(ds_z01[['WS']])
+ds_z02_g = snap_to_grid(ds_z02[['wind_speed']])
+grid = pd.date_range(min(ds_z01_g.time.min().values, ds_z02_g.time.min().values),
+                     max(ds_z01_g.time.max().values, ds_z02_g.time.max().values),
+                     freq='10min').ceil('10min')
+ds_z01_g = ds_z01_g.reindex(time=grid)
+ds_z02_g = ds_z02_g.reindex(time=grid)
+m2_g = ds_m2_10min.set_index('datetime_utc').reindex(grid).rename_axis('time')
+
+for name, idx in [('Z01 (snapped)', ds_z01_g.get_index('time')), ('Z02', ds_z02_g.get_index('time')),
+                  ('M2 10-min', m2_g.index)]:
+    print(f"{name}: minutes%10 all 0 = {bool(np.all(idx.minute % 10 == 0))}, "
+          f"seconds all 0 = {bool(np.all(idx.second == 0))}, "
+          f"interval counts = {dict(pd.Series(idx).diff().value_counts().head(3))}")
+z01_has = ds_z01_g['WS'].notnull().any('height').to_series()
+z02_has = ds_z02_g['wind_speed'].notnull().any('distance').to_series()
+m2_has = m2_g.notna().any(axis=1)
+print("Timestamps with data -> Z01:", z01_has.sum(), "Z02:", z02_has.sum(), "M2:", m2_has.sum())
+print("Z01 & Z02:", (z01_has & z02_has).sum(), "| M2 & Z02:", (m2_has & z02_has).sum(),
+      "| M2 & Z01:", (m2_has & z01_has).sum(), "| all three:", (m2_has & z01_has & z02_has).sum())
+
+###################################################################################
+#create a frequency histogram with a weibull fit line for wind speed for
+## 10m wind speed from the M2 dataset (blue histogram, with red Weibull fit line)
+##50 m wind speed from the M2 and the Z02 dataset (green M2 histogram w/ alpha=0.6, blue Z02 histogram w/ alpha=0.6, with red Weibull fit line, ls "-", for the weibul fit from the M2 data, ls "--" for the weibull foit from the Z02 data)
+## 80 m wind speed from the M2 and the Z02 dataset (red M2 histogram w/ alpha=0.6, purple Z02 histogram w/ alpha=0.6, with red Weibull fit line, ls "-", for the weibul fit from the M2 data, ls "--" for the weibull foit from the Z02 data)
+## 200 m wind speed from the Z01 dataset (organge histogram, with red Weibull fit line, ls "-", for the weibull fit from the Z01 data)
+## 500 m wind speed from the Z01 dataset (purple histogram, with red Weibull fit line, ls "-", for the weibull fit from the Z01 data)
+
+desired_heights = [10, 50, 80, 200, 500]  # metres
+
+def m2_ws(h):
+    return ds_m2_10min[f'Avg Wind Speed @ {h}m [m/s]'].to_numpy()
+
+# Z01 heights are named 'height'; Z02 heights are named 'distance' and start at 40 m
+# with 20 m spacing, so 50 m is linearly interpolated between 40 m and 60 m.
+def z01_ws(h):
+    return ds_z01['WS'].sel(height=h).to_numpy()
+
+def z02_ws(h):
+    da = ds_z02['wind_speed']
+    if h in da['distance'].values:
+        return da.sel(distance=h).to_numpy()
+    return da.interp(distance=h).to_numpy()
+
+# (height, [(label, data, histogram colour, linestyle for Weibull fit)])
+panels = [
+    (10,  [(f'M2, n = {np.isfinite(m2_ws(10)).sum()}', m2_ws(10), 'blue', '-')]),
+    (50,  [(f'M2, n = {np.isfinite(m2_ws(50)).sum()}', m2_ws(50), 'green', '-'), (f'Z02, n = {np.isfinite(z02_ws(50)).sum()}', z02_ws(50), 'blue', '--')]),
+    (80,  [(f'M2, n = {np.isfinite(m2_ws(80)).sum()}', m2_ws(80), 'red', '-'), (f'Z02, n = {np.isfinite(z02_ws(80)).sum()}', z02_ws(80), 'purple', '--')]),
+    (200, [(f'Z01, n = {np.isfinite(z01_ws(200)).sum()}', z01_ws(200), 'orange', '-')]),
+    (500, [(f'Z01, n = {np.isfinite(z01_ws(500)).sum()}', z01_ws(500), 'purple', '-')]),
+]
+
+def plot_weibull_histogram(data, ax, bins=30, color='blue', label=None, ls='-'):
+    data = data[np.isfinite(data)]
+    data = data[data > 0]  # Weibull with floc=0 needs positive values
+    shape, loc, scale = weibull_min.fit(data, floc=0)
+    ax.hist(data, bins=bins, density=True, alpha=0.6, color=color, label=f'{label} data')
+    x = np.linspace(0, data.max(), 200)
+    ax.plot(x, weibull_min.pdf(x, shape, loc, scale), color='red', ls=ls, lw=2,
+            label=f'{label} Weibull (k={shape:.2f}, c={scale:.2f})')
+
+# # Jan1 - Oct 31 2026, one subplot per height
+fig, axes = plt.subplots(3, 2, figsize=(12, 11), sharex=True, sharey=True,
+                         constrained_layout=True)
+axes = axes.ravel()
+for ax, (h, series) in zip(axes, panels):
+    for label, data, color, ls in series:
+        plot_weibull_histogram(data, ax, color=color, label=label, ls=ls)
+    ax.set_title(f'{h} m', fontsize=11, loc='left')
+    ax.legend(fontsize=7, loc='upper right', frameon=False)
+    ax.xaxis.set_major_locator(plt.MultipleLocator(2))
+    ax.tick_params(labelbottom=True)
+for ax in axes[len(panels):]:
+    ax.set_visible(False)
+axes[-1].set_visible(False)
+fig.supxlabel('Wind speed (m/s)')
+fig.supylabel('Frequency density')
+fig.suptitle('Wind speed distributions, Jan 1 - Oct 31 2026')
+for ax in axes:
+    ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)
+plt.tight_layout()
+plt.show()
+
