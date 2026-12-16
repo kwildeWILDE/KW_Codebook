@@ -339,34 +339,121 @@ if not np.all(t_diff == 10):
     print("Warning: Z02 time intervals are not consistent 10 minutes")
 
 # Linear regression analysis for Z01 vs Z02 at 100 m and 200 m
-fig, axes = plt.subplots(1, 2, figsize=(12, 5), sharex=True, sharey=True,
-                         constrained_layout=True)
-axes = axes.ravel()
-# Z01 has no valid data at 100 m (lowest valid gate is 120 m), so 120 m replaces 100 m.
-heights = [120, 200]
-for ax, h in zip(axes, heights):
-    # Both datasets are now on the same exact 10-min grid, so pair by exact timestamp
-    z01_series = ds_z01_g['WS'].sel(height=h).to_series()
-    z02_series = ds_z02_g['wind_speed'].sel(distance=h).to_series()
-    print(f"{h} m: valid Z01 = {z01_series.notna().sum()}, valid Z02 = {z02_series.notna().sum()}")
-    paired = pd.concat([z01_series.rename('z01'), z02_series.rename('z02')],
-                       axis=1).replace([np.inf, -np.inf], np.nan).dropna()
-    print(f"{h} m: {len(paired)} matched 10-min points")
-    if paired.empty:
-        ax.set_title(f'{h} m: no overlapping valid data', fontsize=11, loc='left')
-        continue
-    z01_data = paired['z01'].to_numpy()
-    z02_data = paired['z02'].to_numpy()
-    slope, intercept, r_value, p_value, std_err = linregress(z01_data, z02_data)
-    ax.scatter(z01_data, z02_data, alpha=0.6, label='Data (10-min matched)')
-    x = np.linspace(z01_data.min(), z01_data.max(), 100)
-    ax.plot(x, intercept + slope * x, 'r-', label=f'Fit: y={slope:.2f}x+{intercept:.2f}\nR²={r_value**2:.2f}')
-    ax.set_title(f'{h} m', fontsize=11, loc='left')
-    ax.set_xlabel('Z01 wind speed (m/s)')
-    ax.set_ylabel('Z02 wind speed (m/s)')
-    ax.legend(fontsize=7, loc='upper left', frameon=False)
-    ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)
-plt.tight_layout()
-plt.show()
+# fig, axes = plt.subplots(1, 2, figsize=(12, 5), sharex=True, sharey=True,
+#                          constrained_layout=True)
+# axes = axes.ravel()
+# # Z01 has no valid data at 100 m (lowest valid gate is 120 m), so 120 m replaces 100 m.
+# heights = [120, 200]
+# for ax, h in zip(axes, heights):
+#     # Both datasets are now on the same exact 10-min grid, so pair by exact timestamp
+#     z01_series = ds_z01_g['WS'].sel(height=h).to_series()
+#     z02_series = ds_z02_g['wind_speed'].sel(distance=h).to_series()
+#     print(f"{h} m: valid Z01 = {z01_series.notna().sum()}, valid Z02 = {z02_series.notna().sum()}")
+#     paired = pd.concat([z01_series.rename('z01'), z02_series.rename('z02')],
+#                        axis=1).replace([np.inf, -np.inf], np.nan).dropna()
+#     print(f"{h} m: {len(paired)} matched 10-min points")
+#     if paired.empty:
+#         ax.set_title(f'{h} m: no overlapping valid data', fontsize=11, loc='left')
+#         continue
+#     z01_data = paired['z01'].to_numpy()
+#     z02_data = paired['z02'].to_numpy()
+#     slope, intercept, r_value, p_value, std_err = linregress(z01_data, z02_data)
+#     ax.scatter(z01_data, z02_data, alpha=0.6, label='Data (10-min matched)')
+#     x = np.linspace(z01_data.min(), z01_data.max(), 100)
+#     ax.plot(x, intercept + slope * x, 'r-', label=f'Fit: y={slope:.2f}x+{intercept:.2f}\nR²={r_value**2:.2f}')
+#     ax.set_title(f'{h} m', fontsize=11, loc='left')
+#     ax.set_xlabel('Z01 wind speed (m/s)')
+#     ax.set_ylabel('Z02 wind speed (m/s)')
+#     ax.legend(fontsize=7, loc='upper left', frameon=False)
+#     ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)
+# plt.tight_layout()
+# plt.show()
 
 #############################################################################################
+# Merge the gridded Z01 and Z02 datasets using a common height dimension.
+# Heights are outer-joined so both instruments retain their full ranges.
+common_time = ds_z01_g.indexes['time'].intersection(ds_z02_g.indexes['time'])
+ds_z01_common = ds_z01_g.sel(time=common_time).rename({'WS': 'WS_z01'})
+ds_z02_common = ds_z02_g.sel(time=common_time).rename(
+    {'distance': 'height', 'wind_speed': 'WS_z02'})
+ds_merged = xr.merge([ds_z01_common, ds_z02_common], join='outer')
+
+print("Merged dataset:", ds_merged)
+
+#############################################################################################
+# Separately average the original datasets onto a 30-min grid.
+# The merged dataset above uses the snapped 10-min grid.
+z01_30 = ds_z01.resample(time='30min').mean()
+
+#Z02: only keep the wind speed profile, use the same dimension/variable naming as Z01
+z02_ws = ds_z02[['wind_speed']].rename({'distance': 'height', 'wind_speed': 'WS_z02'})
+z02_30 = z02_ws.resample(time='30min').mean()
+z01_30 = z01_30.rename({'WS': 'WS_z01'})
+
+print("Z01 30-min grid:", z01_30.sizes)
+print("Z02 30-min grid:", z02_30.sizes)
+
+
+# WITH THE merged dataset, start to make a mean wind speed profiles for the diurnal cycle on a month to month basis
+# group the merged dataset by month and hour to calculate the mean wind speed profiles
+ds_merged = ds_merged.assign_coords(month=('time', ds_merged['time'].dt.month.values),
+                                    hour=('time', ds_merged['time'].dt.hour.values))
+#combine Z01 and Z02 at every time step first (average where both exist, otherwise whichever exists)
+ds_merged['WS_comb'] = xr.concat([ds_merged['WS_z01'], ds_merged['WS_z02']],
+                                 dim='src').mean('src', skipna=True)
+#then, for each month and hour of day, average over all days of that month at that hour (per height)
+mean_wind_profiles = (ds_merged.groupby(['month', 'hour']).mean(dim='time'))
+print("Mean wind speed profiles (month x hour x height):")
+print(mean_wind_profiles)
+
+#overall mean profile per height, and a quick comparison plot
+overall = ds_merged[['WS_z01', 'WS_z02']].mean(dim='time')
+
+# MONTHLY DIURNAL CYCLE PANELS: color = mean wind speed (hour x height)
+#combined profile WS_comb is computed per time step above
+ws_var = 'WS_comb'
+max_height = 500   #m AGL upper limit of the plots
+months = [m for m in range(1, 11) if m in mean_wind_profiles['month'].values]
+min_count = 10   #points with fewer than this many valid samples in the month/hour average are left blank
+counts = ds_merged['WS_comb'].groupby(['month', 'hour']).count(dim='time')
+ws_masked = mean_wind_profiles[ws_var].where(counts >= min_count)
+#tight color scale from the data that remains
+#vmin = float(np.floor(ws_masked.min()))
+vmin = 3 # set minimum wind speed for color scale
+# vmax = float(np.ceil(ws_masked.max()))
+vmax = 10 # set maximum wind speed for color scale
+levels = np.linspace(vmin, vmax, 15)   #contourf ignores vmin/vmax unless levels are given
+
+# Pair the two height ranges for each month in a single figure.
+max_height_extended = 2000   #m AGL upper limit for extended plots
+ncols = min(6, len(months))
+nmonth_rows = int(np.ceil(len(months) / ncols))
+fig, axes = plt.subplots(2 * nmonth_rows, ncols,
+                         figsize=(3 * ncols, 7 * nmonth_rows),
+                         sharex=True, sharey='row', squeeze=False, layout='constrained')
+for index in range(nmonth_rows * ncols):
+    row, col = divmod(index, ncols)
+    if index >= len(months):
+        axes[2 * row, col].set_visible(False)
+        axes[2 * row + 1, col].set_visible(False)
+        continue
+    month = months[index]
+    month_name = pd.Timestamp(2026, month, 1).strftime('%B')
+    for offset, height_limit in enumerate((max_height, max_height_extended)):
+        ax = axes[2 * row + offset, col]
+        ax.set_title(f'{month_name} (0-{height_limit} m)', fontsize=9, loc='left')
+        prof = ws_masked.sel(month=month, height=slice(0, height_limit)).transpose('height', 'hour')
+        hrs, hts = prof['hour'].values, prof['height'].values
+        pcm = ax.contourf(hrs, hts, prof.values, levels=levels, cmap='viridis', extend='both')
+        ax.contour(hrs, hts, prof.values, levels=levels, colors='k', linewidths=0.5, alpha=0.5)
+        ax.set_xticks([0, 6, 12, 18])
+        ax.set_ylim(0, height_limit)
+        if col == 0:
+            ax.set_ylabel('Height (m AGL)')
+        if offset == 1:
+            ax.tick_params(labelbottom=True)
+            ax.set_xlabel('Time (UTC)')
+fig.colorbar(pcm, ax=axes, location='bottom', shrink=0.5, aspect=40, pad=0.03,
+             label='Mean wind speed (m/s)')
+fig.suptitle('2026 Monthly Diurnal Cycle of Mean Wind Speed from Combined lidar Z01 and Z02', fontsize=10)
+plt.show()
