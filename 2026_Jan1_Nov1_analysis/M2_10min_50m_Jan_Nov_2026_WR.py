@@ -2,10 +2,12 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+from matplotlib.animation import PillowWriter
 import xarray as xr
 import os
 import re 
 import glob
+import calendar
 import scipy.stats as stats
 from scipy.stats import alpha, gaussian_kde, norm, weibull_min, multivariate_normal
 import matplotlib.dates as mdates
@@ -106,23 +108,66 @@ print("Number of data points in 10-minute dataset:", len(ds_m2_10min))
 print(ds_m2_10min.head())
 
 ##########################################################
-#Make the Wind Rose plot at 50 m for the 10-minute resampled dataset. 
+# Create a monthly wind rose GIF with common speed bins and frequency scale.
+SPEED_BINS = np.arange(0, 26, 2)
+SPEED_COLUMN = 'Avg Wind Speed @ 50m [m/s]'
+DIRECTION_COLUMN = 'Avg Wind Direction @ 50m [deg]'
+MONTHS = range(1, 11)
+COLORS = [plt.get_cmap('viridis')(value) for value in np.linspace(0, 1, len(SPEED_BINS))]
+GIF_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'M2_10min_50m_monthly_wind_rose.gif')
 
-SPEED_BINS = np.arange(0, 26, 2) #fixed speed bins in 2 m/s increments by all months
-RMAX = ds_m2_10min['Avg Wind Speed @ 50m [m/s]'].max()
+monthly_data = {
+    month: ds_m2_10min.loc[
+        (ds_m2_10min['datetime_utc'].dt.month == month)
+        & ds_m2_10min[DIRECTION_COLUMN].notna()
+        & ds_m2_10min[SPEED_COLUMN].notna()
+    ]
+    for month in MONTHS
+}
+if not any(len(data) for data in monthly_data.values()):
+    raise ValueError('No valid wind speed and direction observations for January through October.')
 
-fig = plt.figure(figsize=(13, 13))
-gs = fig.add_gridspec(4, 3, wspace=0.3, hspace=0.3)
-for i, month in enumerate(range(1, 11)):
-    mask = (ds_m2_10min['datetime_utc'].dt.month == month) & ds_m2_10min['Avg Wind Direction @ 50m [deg]'].notna() & ds_m2_10min['Avg Wind Speed @ 50m [m/s]'].notna()
-    ax = WindroseAxes(fig, gs[i // 3, i % 3].get_position(fig))
+fig = plt.figure(figsize=(10, 8))
+axes_rect = [0.07, 0.1, 0.68, 0.78]
+
+# Measure the largest directional frequency using the same windrose bins as the GIF.
+max_frequency = 0
+for data in monthly_data.values():
+    if data.empty:
+        continue
+    ax = WindroseAxes(fig, axes_rect)
     fig.add_axes(ax)
-    ax.bar(ds_m2_10min.loc[mask, 'Avg Wind Direction @ 50m [deg]'], ds_m2_10min.loc[mask, 'Avg Wind Speed @ 50m [m/s]'], normed=True, opening=0.8, edgecolor='white', bins=SPEED_BINS)
-    ax.set_ylim(0, RMAX)
-    ax.set_rgrids(np.linspace(0, RMAX, 5)[1:], labels=[f'{r:.0f}%' for r in np.linspace(0, RMAX, 5)[1:]])
-    ax.set_title(f'Month {month}, n = {mask.sum()}', pad=2.5)
-    if i == 0:
-        ax.set_legend(title='Wind Speed [m/s]', loc='best', bbox_to_anchor=(-0.3, 1.0))
-fig.suptitle('M2 (10-min) Wind Rose at 50m - Monthly (Jan1-Oct31 2026, common scale)')
-plt.tight_layout()
-plt.show()
+    ax.bar(data[DIRECTION_COLUMN], data[SPEED_COLUMN], normed=True,
+           opening=0.8, edgecolor='white', bins=SPEED_BINS, colors=COLORS)
+    max_frequency = max(max_frequency, ax.get_rmax())
+    fig.delaxes(ax)
+
+RMAX = max(5, np.ceil(max_frequency / 5) * 5)
+legend_handles = [
+    Patch(facecolor=color, edgecolor='black',
+          label=f'{lower:g}-{upper:g}' if upper is not None else f'{lower:g}+')
+    for lower, upper, color in zip(
+        SPEED_BINS, list(SPEED_BINS[1:]) + [None], COLORS
+    )
+]
+fig.legend(handles=legend_handles, title='Wind Speed [m/s]',
+           loc='upper left', bbox_to_anchor=(0.76, 0.88))
+fig.suptitle('M2 (10-min) Wind Rose at 50m\nJanuary-October 2026')
+
+writer = PillowWriter(fps=1)
+with writer.saving(fig, GIF_PATH, dpi=100):
+    for month, data in monthly_data.items():
+        ax = WindroseAxes(fig, axes_rect)
+        fig.add_axes(ax)
+        if not data.empty:
+            ax.bar(data[DIRECTION_COLUMN], data[SPEED_COLUMN], normed=True,
+                   opening=0.8, edgecolor='white', bins=SPEED_BINS, colors=COLORS)
+        ax.set_ylim(0, RMAX)
+        ticks = np.linspace(0, RMAX, 5)[1:]
+        ax.set_rgrids(ticks, labels=[f'{tick:g}%' for tick in ticks])
+        ax.set_title(f'{calendar.month_name[month]} - n = {len(data)}', pad=20)
+        writer.grab_frame()
+        fig.delaxes(ax)
+
+plt.close(fig)
+print(f'Saved monthly wind rose GIF: {GIF_PATH}')
