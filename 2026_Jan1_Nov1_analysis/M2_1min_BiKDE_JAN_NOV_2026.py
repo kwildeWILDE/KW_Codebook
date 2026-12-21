@@ -234,6 +234,21 @@ W_pos, T_pos = np.meshgrid(wind_speed_grid_pos, wind_direction_grid_pos)
 positions_pos = np.vstack([W_pos.ravel(), T_pos.ravel()])
 kde_values_pos = kde_positive_Ri(positions_pos).reshape(W_pos.shape)
 
+# Evaluate each regime's KDE at its observations, retaining the original time index.
+def kde_time_series(index, negative_kde, negative_x, negative_y, positive_kde, positive_x, positive_y):
+    print(f"Evaluating KDE at {len(negative_x) + len(positive_x)} observations; this may take several minutes.", flush=True)
+    values = pd.Series(np.nan, index=index, dtype=float)
+    values.loc[negative_x.index] = negative_kde(np.vstack([negative_x, negative_y]))
+    values.loc[positive_x.index] = positive_kde(np.vstack([positive_x, positive_y]))
+    return values
+
+
+wind_kde_time = kde_time_series(
+    ds_m2_filtered.index,
+    kde_negative_Ri, wind_speed_negative_Ri, wind_direction_negative_Ri,
+    kde_positive_Ri, wind_speed_positive_Ri, wind_direction_positive_Ri,
+)
+
 plt.sca(ax1)
 ax1.scatter(wind_speed_negative_Ri, wind_direction_negative_Ri, c='blue', label='Raw Data', alpha=0.3, s=3)
 filled_contours_neg = ax1.contourf(W_neg, T_neg, kde_values_neg, levels=20, cmap='viridis', alpha=0.7)
@@ -309,6 +324,12 @@ W_neg, T_neg = np.meshgrid(wind_speed_std_grid_neg, wind_direction_std_grid_neg)
 positions_neg = np.vstack([W_neg.ravel(), T_neg.ravel()])
 kde_values_neg = kde_negative_Ri(positions_neg).reshape(W_neg.shape)
 
+std_kde_time = kde_time_series(
+    ds_m2_filtered.index,
+    kde_negative_Ri, wind_speed_std_negative_Ri, wind_direction_std_negative_Ri,
+    kde_positive_Ri, wind_speed_std_positive_Ri, wind_direction_std_positive_Ri,
+)
+
 # Create a single figure with both subplots side-by-side
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 7), constrained_layout=True)
 fig.suptitle('2D KDE of Wind Speed and Wind Direction std (1-min) at 50m Height (Jan 1 - Nov 1 2026) Positive and Negative Ri')
@@ -358,34 +379,70 @@ datetime_utc = ds_m2_filtered['datetime_utc'].to_numpy()
 gap_indices = np.flatnonzero(np.diff(datetime_utc) > np.timedelta64(1, 'm')) + 1
 plot_datetime = np.insert(datetime_utc, gap_indices, datetime_utc[gap_indices])
 
-fig, (ax1, ax2, ax3, ax4, ax5) = plt.subplots(5, 1, figsize=(15, 16), sharex=True, constrained_layout=True)
-ax1.plot(plot_datetime, np.insert(ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'].to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='blue', label='Wind Speed @ 50m')
-ax1.set_xlabel('Datetime (UTC)')
-ax1.set_ylabel('Wind Speed (m/s)')
-ax1.set_title('Wind Speed @ 50m')
-ax1.legend()
+fig = plt.figure(figsize=(15, 16), constrained_layout=True)
+grid = fig.add_gridspec(8, 2, height_ratios=[1] * 7 + [0.12])
+ax1 = fig.add_subplot(grid[0, :])
+ax2, ax3, ax4, ax5, ax6, ax7 = [
+    fig.add_subplot(grid[row, :], sharex=ax1) for row in range(1, 7)
+]
+cax_wind = fig.add_subplot(grid[7, 0])
+cax_std = fig.add_subplot(grid[7, 1])
+for ax in (ax1, ax2, ax3, ax4, ax5, ax6):
+    ax.tick_params(labelbottom=False)
 
-ax2.plot(plot_datetime, np.insert(ds_m2_filtered['Avg Wind Direction @ 50m [deg]'].to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='red', label='Wind Direction @ 50m')
-ax2.set_xlabel('Datetime (UTC)')
-ax2.set_ylabel('Wind Direction (deg)')
-ax2.set_title('Wind Direction @ 50m')
-ax2.legend()
+ax1.plot(plot_datetime, np.insert(ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'].to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='blue')
+ax1.set_ylabel('Speed\n(m/s)', fontsize=9)
+ax1.set_title('Wind conditions at 50 m', fontsize=11)
+ax1.grid(True, alpha=0.3)
 
-ax3.plot(plot_datetime, np.insert(wind_speed_std.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='blue', label='Wind Speed Standard Deviation')
-ax3.plot(plot_datetime, np.insert(wind_speed_threshold.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='Rolling threshold (60 min x rolling mean, m/s)')
-ax3.set_ylabel('Speed std dev (m/s)')
-ax3.legend()
+ax2.plot(plot_datetime, np.insert(ds_m2_filtered['Avg Wind Direction @ 50m [deg]'].to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='red')
+ax2.set_ylabel('Direction\n(deg)', fontsize=9)
+ax2.grid(True, alpha=0.3)
 
-ax4.plot(plot_datetime, np.insert(wind_direction_std.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='red', label='Wind Direction Standard Deviation')
-ax4.plot(plot_datetime, np.insert(wind_direction_threshold.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='Rolling threshold (60 min x rolling mean, degrees)')
-ax4.set_ylabel('Direction std dev (deg)')
-ax4.legend()
+ax3.plot(plot_datetime, np.insert(wind_speed_std.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='blue', label='Speed std dev')
+ax3.plot(plot_datetime, np.insert(wind_speed_threshold.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='2 x 60-min mean')
+ax3.set_ylabel('Speed std\n(m/s)', fontsize=9)
+ax3.legend(fontsize=8)
+ax3.grid(True, alpha=0.3)
 
-ax5.plot(plot_datetime, np.insert(vector_comb_change.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='purple', linewidth=0.8, label='2D vector step change')
-ax5.axhline(vector_chang_thres, color='black', linestyle='--', label=f'Threshold (mean + 2 std): {vector_chang_thres:.2f} m/s')
-ax5.set_xlabel('Datetime (UTC)')
-ax5.set_ylabel('Vector step change (m/s)')
-ax5.legend()
+ax4.plot(plot_datetime, np.insert(wind_direction_std.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='red', label='Direction std dev')
+ax4.plot(plot_datetime, np.insert(wind_direction_threshold.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='2 x 60-min mean')
+ax4.set_ylabel('Direction std\n(deg)', fontsize=9)
+ax4.legend(fontsize=8)
+ax4.grid(True, alpha=0.3)
+
+# Color each consecutive-minute segment by its mean density.
+def plot_kde_timeline(ax, values, ylabel, cax, colorbar_label):
+    values = values.to_numpy(dtype=float, na_value=np.nan)
+    dates = mdates.date2num(datetime_utc)
+    points = np.column_stack((dates, values))
+    consecutive = np.diff(datetime_utc) == np.timedelta64(1, 'm')
+    valid_segments = np.isfinite(values[:-1]) & np.isfinite(values[1:]) & consecutive
+    if not valid_segments.any():
+        raise ValueError(f"No consecutive finite observations available for {ylabel}.")
+    segments = np.stack((points[:-1], points[1:]), axis=1)[valid_segments]
+    color_norm = mcolors.Normalize(vmin=np.nanmin(values), vmax=np.nanmax(values))
+    lines = LineCollection(segments, cmap='RdYlGn', norm=color_norm, linewidth=1)
+    lines.set_array(((values[:-1] + values[1:]) / 2)[valid_segments])
+    ax.add_collection(lines)
+    ax.update_datalim(points[np.isfinite(values)])
+    ax.autoscale_view()
+    ax.set_ylabel(ylabel, fontsize=9)
+    fig.colorbar(lines, cax=cax, orientation='horizontal')
+    cax.set_xlabel(colorbar_label, fontsize=9)
+    cax.tick_params(labelsize=8)
+    ax.grid(True, alpha=0.3)
+
+
+plot_kde_timeline(ax5, wind_kde_time, 'Wind KDE', cax_wind, 'Wind KDE density [1 / ((m/s) * deg)]')
+plot_kde_timeline(ax6, std_kde_time, 'Std KDE', cax_std, 'Std KDE density [1 / ((m/s) * deg)]')
+
+ax7.plot(plot_datetime, np.insert(vector_comb_change.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='purple', linewidth=0.8, label='Vector step')
+ax7.axhline(vector_chang_thres, color='black', linestyle='--', label=f'Mean + 2 std: {vector_chang_thres:.2f} m/s')
+ax7.set_xlabel('Datetime (UTC)')
+ax7.set_ylabel('Vector step\n(m/s)', fontsize=9)
+ax7.legend(fontsize=8)
+ax7.grid(True, alpha=0.3)
 
 plt.show()
 ##############################################################################
