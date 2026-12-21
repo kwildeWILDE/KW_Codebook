@@ -157,6 +157,118 @@ ds_m2_filtered['abs_ws_chng'] = abs_ws_chng
 ds_m2_filtered['abs_wd_chng'] = abs_wd_chng
 
 ########################################## 
+# For the wind speed and direstion, make a spilt (negative vs positive 2-50 m Richardson number) Bi-variable KDE plot 
+import seaborn as sns
+
+# ri_col = 'Richardson Number (2-50m)'
+# ri = ds_m2_filtered[ri_col]
+# wind_speed = ds_m2_filtered['Avg Wind Speed @ 50m [m/s]']
+# wind_direction = ds_m2_filtered['Avg Wind Direction @ 50m [deg]']
+
+# fig, (ax_neg, ax_pos) = plt.subplots(1, 2, figsize=(14, 6), sharex=True, sharey=True)
+# for ax, mask, title in (
+#     (ax_neg, ri < 0, 'Negative 2-50 m Richardson number'),
+#     (ax_pos, ri > 0, 'Positive 2-50 m Richardson number'),
+# ):
+#     plot_data = pd.DataFrame({
+#         'Wind Speed @ 50m (m/s)': wind_speed[mask],
+#         'Wind Direction @ 50m (deg)': wind_direction[mask],
+#     }).dropna()
+#     if len(plot_data) >= 2:
+#         sns.kdeplot(
+#             data=plot_data, x='Wind Speed @ 50m (m/s)', y='Wind Direction @ 50m (deg)',
+#             fill=True, levels=10, ax=ax,
+#         )
+#     ax.set_title(title)
+#     ax.set_xlabel('Wind Speed @ 50m (m/s)')
+# ax_neg.set_ylabel('Wind Direction @ 50m (deg)')
+# plt.show()
+# Use only complete, finite observations so speed and direction stay paired.
+kde_columns = [
+    'Avg Wind Speed @ 50m [m/s]',
+    'Avg Wind Direction @ 50m [deg]',
+    'Richardson Number (2-50m)',
+]
+kde_data = ds_m2_filtered[kde_columns]
+finite_rows = np.isfinite(kde_data.to_numpy(dtype=float, na_value=np.nan)).all(axis=1)
+print("Rows excluded from the Richardson KDE due to non-finite values:", (~finite_rows).sum())
+kde_data = kde_data.loc[finite_rows]
+
+wind_speed = kde_data['Avg Wind Speed @ 50m [m/s]']
+wind_direction = kde_data['Avg Wind Direction @ 50m [deg]']
+richardson_number = kde_data['Richardson Number (2-50m)']
+
+negative_Ri_mask = richardson_number < 0
+# Preserve zero Richardson numbers in the nonnegative group.
+positive_Ri_mask = richardson_number >= 0
+
+# Extract paired wind speed and direction for each Ri regime.
+wind_speed_negative_Ri = wind_speed[negative_Ri_mask]
+wind_direction_negative_Ri = wind_direction[negative_Ri_mask]
+
+wind_speed_positive_Ri = wind_speed[positive_Ri_mask]
+wind_direction_positive_Ri = wind_direction[positive_Ri_mask]
+
+for label, samples in (('negative', wind_speed_negative_Ri), ('nonnegative', wind_speed_positive_Ri)):
+    if len(samples) < 3:
+        raise ValueError(f"Cannot calculate the {label} Richardson KDE: at least 3 finite observations are required.")
+
+# Now you can create separate KDE plots for negative and positive Ri regimes
+# Example for negative Ri regime
+kde_negative_Ri = gaussian_kde(np.vstack([wind_speed_negative_Ri, wind_direction_negative_Ri]))
+wind_speed_grid_neg = np.linspace(wind_speed_negative_Ri.min(), wind_speed_negative_Ri.max(), 100)
+wind_direction_grid_neg = np.linspace(wind_direction_negative_Ri.min(), wind_direction_negative_Ri.max(), 100)
+W_neg, T_neg = np.meshgrid(wind_speed_grid_neg, wind_direction_grid_neg)
+positions_neg = np.vstack([W_neg.ravel(), T_neg.ravel()])
+kde_values_neg = kde_negative_Ri(positions_neg).reshape(W_neg.shape)
+
+# Create a single figure with both subplots side-by-side
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 7), constrained_layout=True)
+fig.suptitle('2D KDE of Wind Speed and Wind Direction (1-min) at 50m Height (Jan 1 - Nov 1 2026) Positive and Negative Ri')
+
+# Negative Ri regime (left subplot)
+kde_positive_Ri = gaussian_kde(np.vstack([wind_speed_positive_Ri, wind_direction_positive_Ri]))
+wind_speed_grid_pos = np.linspace(wind_speed_positive_Ri.min(), wind_speed_positive_Ri.max(), 100)
+wind_direction_grid_pos = np.linspace(wind_direction_positive_Ri.min(), wind_direction_positive_Ri.max(), 100)
+W_pos, T_pos = np.meshgrid(wind_speed_grid_pos, wind_direction_grid_pos)
+positions_pos = np.vstack([W_pos.ravel(), T_pos.ravel()])
+kde_values_pos = kde_positive_Ri(positions_pos).reshape(W_pos.shape)
+
+plt.sca(ax1)
+ax1.scatter(wind_speed_negative_Ri, wind_direction_negative_Ri, c='blue', label='Raw Data', alpha=0.3, s=3)
+filled_contours_neg = ax1.contourf(W_neg, T_neg, kde_values_neg, levels=20, cmap='viridis', alpha=0.7)
+contour_lines_neg = ax1.contour(W_neg, T_neg, kde_values_neg, levels=filled_contours_neg.levels, colors='white', linewidths=0.5)
+colorbar_neg = plt.colorbar(filled_contours_neg, ax=ax1)
+colorbar_neg.add_lines(contour_lines_neg)
+colorbar_neg.set_label('Probability density [1 / ((m/s) * deg)]')
+ax1.set_xlabel('Wind Speed at 50m (m/s)')
+ax1.set_ylabel('Wind Direction at 50m (deg)')
+ax1.set_box_aspect(1)
+ax1.legend(loc='upper left')
+# Add text box for Negative Ri label
+ax1.text(0.98, 0.02, 'Negative Ri', transform=ax1.transAxes, fontsize=11, verticalalignment='bottom', 
+         horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+
+# Positive Ri regime (right subplot)
+plt.sca(ax2)
+ax2.scatter(wind_speed_positive_Ri, wind_direction_positive_Ri, c='red', label='Raw Data', alpha=0.3, s=3)
+filled_contours_pos = ax2.contourf(W_pos, T_pos, kde_values_pos, levels=20, cmap='viridis', alpha=0.7)
+contour_lines_pos = ax2.contour(W_pos, T_pos, kde_values_pos, levels=filled_contours_pos.levels, colors='white', linewidths=0.5)
+colorbar_pos = plt.colorbar(filled_contours_pos, ax=ax2)
+colorbar_pos.add_lines(contour_lines_pos)
+colorbar_pos.set_label('Probability density [1 / ((m/s) * deg)]')
+ax2.set_xlabel('Wind Speed at 50m (m/s)')
+ax2.set_ylabel('Wind Direction at 50m (deg)')
+ax2.set_box_aspect(1)
+ax2.legend(loc='upper left')
+# Add text box for Positive Ri label
+ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, fontsize=11, verticalalignment='bottom', 
+         horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+
+plt.show()
+
+
+##########################################
 # To double check if the combine column values make sense, 
 # we can make a time sereis plot of the wind speed, direction, and the combined wind change
 #in UTC 
@@ -196,27 +308,26 @@ ax5.set_ylabel('Vector step change (m/s)')
 ax5.legend()
 
 plt.show()
-
 ##############################################################################
 # With the joint variability score for wind speed and direction, we can now also 
 # identify periods where both wind speed and direction exhibit significant variability.
 # This can be useful for detecting turbulent conditions or rapid changes in wind patterns.
 
 # we can create an output .csv file containg the UTC time, the wind speed, direction, their stds, and the joint variability score.
-output_df = pd.DataFrame({
-    'datetime_utc': ds_m2_filtered['datetime_utc'],
-    'wind_speed': ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'],
-    'abs_ws_chng': ds_m2_filtered['abs_ws_chng'],
-    'wind_direction': ds_m2_filtered['Avg Wind Direction @ 50m [deg]'],
-    'abs_wd_chng': ds_m2_filtered['abs_wd_chng'],
-    'wind_speed_std': wind_speed_std,
-    'wind_direction_std': wind_direction_std,
-    'vector_comb_change': ds_m2_filtered['vector_comb_change'],
-    'vector_shift_event': ds_m2_filtered['vector_shift_event']
-})
+# output_df = pd.DataFrame({
+#     'datetime_utc': ds_m2_filtered['datetime_utc'],
+#     'wind_speed': ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'],
+#     'abs_ws_chng': ds_m2_filtered['abs_ws_chng'],
+#     'wind_direction': ds_m2_filtered['Avg Wind Direction @ 50m [deg]'],
+#     'abs_wd_chng': ds_m2_filtered['abs_wd_chng'],
+#     'wind_speed_std': wind_speed_std,
+#     'wind_direction_std': wind_direction_std,
+#     'vector_comb_change': ds_m2_filtered['vector_comb_change'],
+#     'vector_shift_event': ds_m2_filtered['vector_shift_event']
+# })
 
-csv_name = '2026_JanNov_1min_wind_variability.csv'
-csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), csv_name)
-output_df.to_csv(csv_path, index=False)
+# csv_name = '2026_JanNov_1min_wind_variability.csv'
+# csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), csv_name)
+# output_df.to_csv(csv_path, index=False)
 
-print(f'Wind variability data saved to {csv_path}')
+# print(f'Wind variability data saved to {csv_path}')
