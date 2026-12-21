@@ -165,7 +165,8 @@ with writer.saving(fig, GIF_PATH, dpi=100):
         ax.set_ylim(0, RMAX)
         ticks = np.linspace(0, RMAX, 5)[1:]
         ax.set_rgrids(ticks, labels=[f'{tick:g}%' for tick in ticks])
-        ax.set_title(f'{calendar.month_name[month]} - n = {len(data)}', pad=20)
+        ax.text(0.5, -0.09, f'{calendar.month_name[month]} - n = {len(data)}',
+                transform=ax.transAxes, ha='center', va='center', fontsize=12)
         writer.grab_frame()
         fig.delaxes(ax)
 
