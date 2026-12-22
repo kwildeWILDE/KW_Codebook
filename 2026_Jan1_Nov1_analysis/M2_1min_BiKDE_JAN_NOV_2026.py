@@ -224,7 +224,7 @@ kde_values_neg = kde_negative_Ri(positions_neg).reshape(W_neg.shape)
 
 # Create a single figure with both subplots side-by-side
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 7), constrained_layout=True)
-fig.suptitle('2D KDE of Wind Speed and Wind Direction (1-min) at 50m Height (Jan 1 - Nov 1 2026) Positive and Negative Ri')
+# fig.suptitle('2D KDE of Wind Speed and Wind Direction (1-min) at 50m Height (Jan 1 - Nov 1 2026) Positive and Negative Ri')
 
 # Negative Ri regime (left subplot)
 kde_positive_Ri = gaussian_kde(np.vstack([wind_speed_positive_Ri, wind_direction_positive_Ri]))
@@ -249,38 +249,38 @@ wind_kde_time = kde_time_series(
     kde_positive_Ri, wind_speed_positive_Ri, wind_direction_positive_Ri,
 )
 
-plt.sca(ax1)
-ax1.scatter(wind_speed_negative_Ri, wind_direction_negative_Ri, c='blue', label='Raw Data', alpha=0.3, s=3)
-filled_contours_neg = ax1.contourf(W_neg, T_neg, kde_values_neg, levels=20, cmap='viridis', alpha=0.7)
-contour_lines_neg = ax1.contour(W_neg, T_neg, kde_values_neg, levels=filled_contours_neg.levels, colors='white', linewidths=0.5)
-colorbar_neg = plt.colorbar(filled_contours_neg, ax=ax1)
-colorbar_neg.add_lines(contour_lines_neg)
-colorbar_neg.set_label('Probability density [1 / ((m/s) * deg)]')
-ax1.set_xlabel('Wind Speed at 50m (m/s)')
-ax1.set_ylabel('Wind Direction at 50m (deg)')
-ax1.set_box_aspect(1)
-ax1.legend(loc='upper left')
-# Add text box for Negative Ri label
-ax1.text(0.98, 0.02, 'Negative Ri', transform=ax1.transAxes, fontsize=11, verticalalignment='bottom', 
-         horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+# plt.sca(ax1)
+# ax1.scatter(wind_speed_negative_Ri, wind_direction_negative_Ri, c='blue', label='Raw Data', alpha=0.3, s=3)
+# filled_contours_neg = ax1.contourf(W_neg, T_neg, kde_values_neg, levels=20, cmap='viridis', alpha=0.7)
+# contour_lines_neg = ax1.contour(W_neg, T_neg, kde_values_neg, levels=filled_contours_neg.levels, colors='white', linewidths=0.5)
+# colorbar_neg = plt.colorbar(filled_contours_neg, ax=ax1)
+# colorbar_neg.add_lines(contour_lines_neg)
+# colorbar_neg.set_label('Probability density [1 / ((m/s) * deg)]')
+# ax1.set_xlabel('Wind Speed at 50m (m/s)')
+# ax1.set_ylabel('Wind Direction at 50m (deg)')
+# ax1.set_box_aspect(1)
+# ax1.legend(loc='upper left')
+# # Add text box for Negative Ri label
+# ax1.text(0.98, 0.02, 'Negative Ri', transform=ax1.transAxes, fontsize=11, verticalalignment='bottom', 
+#          horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
 
-# Positive Ri regime (right subplot)
-plt.sca(ax2)
-ax2.scatter(wind_speed_positive_Ri, wind_direction_positive_Ri, c='red', label='Raw Data', alpha=0.3, s=3)
-filled_contours_pos = ax2.contourf(W_pos, T_pos, kde_values_pos, levels=20, cmap='viridis', alpha=0.7)
-contour_lines_pos = ax2.contour(W_pos, T_pos, kde_values_pos, levels=filled_contours_pos.levels, colors='white', linewidths=0.5)
-colorbar_pos = plt.colorbar(filled_contours_pos, ax=ax2)
-colorbar_pos.add_lines(contour_lines_pos)
-colorbar_pos.set_label('Probability density [1 / ((m/s) * deg)]')
-ax2.set_xlabel('Wind Speed at 50m (m/s)')
-ax2.set_ylabel('Wind Direction at 50m (deg)')
-ax2.set_box_aspect(1)
-ax2.legend(loc='upper left')
-# Add text box for Positive Ri label
-ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, fontsize=11, verticalalignment='bottom', 
-         horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+# # Positive Ri regime (right subplot)
+# plt.sca(ax2)
+# ax2.scatter(wind_speed_positive_Ri, wind_direction_positive_Ri, c='red', label='Raw Data', alpha=0.3, s=3)
+# filled_contours_pos = ax2.contourf(W_pos, T_pos, kde_values_pos, levels=20, cmap='viridis', alpha=0.7)
+# contour_lines_pos = ax2.contour(W_pos, T_pos, kde_values_pos, levels=filled_contours_pos.levels, colors='white', linewidths=0.5)
+# colorbar_pos = plt.colorbar(filled_contours_pos, ax=ax2)
+# colorbar_pos.add_lines(contour_lines_pos)
+# colorbar_pos.set_label('Probability density [1 / ((m/s) * deg)]')
+# ax2.set_xlabel('Wind Speed at 50m (m/s)')
+# ax2.set_ylabel('Wind Direction at 50m (deg)')
+# ax2.set_box_aspect(1)
+# ax2.legend(loc='upper left')
+# # Add text box for Positive Ri label
+# ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, fontsize=11, verticalalignment='bottom', 
+#          horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
 
-plt.show()
+# plt.show()
 ##########################################
 # Do the same split Bi-KDE analysis but for the standard devination of time pairs of wind speed and direction
 std_kde_columns = [
@@ -331,42 +331,42 @@ std_kde_time = kde_time_series(
 )
 
 # Create a single figure with both subplots side-by-side
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 7), constrained_layout=True)
-fig.suptitle('2D KDE of Wind Speed and Wind Direction std (1-min) at 50m Height (Jan 1 - Nov 1 2026) Positive and Negative Ri')
+# fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 7), constrained_layout=True)
+# fig.suptitle('2D KDE of Wind Speed and Wind Direction std (1-min) at 50m Height (Jan 1 - Nov 1 2026) Positive and Negative Ri')
 
-# Negative Ri regime (left subplot)
-plt.sca(ax1)
-ax1.scatter(wind_speed_std_negative_Ri, wind_direction_std_negative_Ri, c='blue', label='Raw Data', alpha=0.3, s=3)
-filled_contours_neg = ax1.contourf(W_neg, T_neg, kde_values_neg, levels=20, cmap='viridis', alpha=0.7)
-contour_lines_neg = ax1.contour(W_neg, T_neg, kde_values_neg, levels=filled_contours_neg.levels, colors='white', linewidths=0.5)
-colorbar_neg = plt.colorbar(filled_contours_neg, ax=ax1)
-colorbar_neg.add_lines(contour_lines_neg)
-colorbar_neg.set_label('Probability density [1 / ((m/s) * deg)]')
-ax1.set_xlabel('Wind Speed std (m/s)')
-ax1.set_ylabel('Wind Direction std (deg)')
-ax1.set_box_aspect(1)
-ax1.legend(loc='upper left')
-# Add text box for Negative Ri label
-ax1.text(0.98, 0.02, 'Negative Ri', transform=ax1.transAxes, fontsize=11, verticalalignment='bottom', 
-         horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+# # Negative Ri regime (left subplot)
+# plt.sca(ax1)
+# ax1.scatter(wind_speed_std_negative_Ri, wind_direction_std_negative_Ri, c='blue', label='Raw Data', alpha=0.3, s=3)
+# filled_contours_neg = ax1.contourf(W_neg, T_neg, kde_values_neg, levels=20, cmap='viridis', alpha=0.7)
+# contour_lines_neg = ax1.contour(W_neg, T_neg, kde_values_neg, levels=filled_contours_neg.levels, colors='white', linewidths=0.5)
+# colorbar_neg = plt.colorbar(filled_contours_neg, ax=ax1)
+# colorbar_neg.add_lines(contour_lines_neg)
+# colorbar_neg.set_label('Probability density [1 / ((m/s) * deg)]')
+# ax1.set_xlabel('Wind Speed std (m/s)')
+# ax1.set_ylabel('Wind Direction std (deg)')
+# ax1.set_box_aspect(1)
+# ax1.legend(loc='upper left')
+# # Add text box for Negative Ri label
+# ax1.text(0.98, 0.02, 'Negative Ri', transform=ax1.transAxes, fontsize=11, verticalalignment='bottom', 
+#          horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
 
-# Positive Ri regime (right subplot)
-plt.sca(ax2)
-ax2.scatter(wind_speed_std_positive_Ri, wind_direction_std_positive_Ri, c='red', label='Raw Data', alpha=0.3, s=3)
-filled_contours_pos = ax2.contourf(W_pos, T_pos, kde_values_pos, levels=20, cmap='viridis', alpha=0.7)
-contour_lines_pos = ax2.contour(W_pos, T_pos, kde_values_pos, levels=filled_contours_pos.levels, colors='white', linewidths=0.5)
-colorbar_pos = plt.colorbar(filled_contours_pos, ax=ax2)
-colorbar_pos.add_lines(contour_lines_pos)
-colorbar_pos.set_label('Probability density [1 / ((m/s) * deg)]')
-ax2.set_xlabel('Wind Speed std (m/s)')
-ax2.set_ylabel('Wind Direction std (deg)')
-ax2.set_box_aspect(1)
-ax2.legend(loc='upper left')
-# Add text box for Positive Ri label
-ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, fontsize=11, verticalalignment='bottom', 
-         horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+# # Positive Ri regime (right subplot)
+# plt.sca(ax2)
+# ax2.scatter(wind_speed_std_positive_Ri, wind_direction_std_positive_Ri, c='red', label='Raw Data', alpha=0.3, s=3)
+# filled_contours_pos = ax2.contourf(W_pos, T_pos, kde_values_pos, levels=20, cmap='viridis', alpha=0.7)
+# contour_lines_pos = ax2.contour(W_pos, T_pos, kde_values_pos, levels=filled_contours_pos.levels, colors='white', linewidths=0.5)
+# colorbar_pos = plt.colorbar(filled_contours_pos, ax=ax2)
+# colorbar_pos.add_lines(contour_lines_pos)
+# colorbar_pos.set_label('Probability density [1 / ((m/s) * deg)]')
+# ax2.set_xlabel('Wind Speed std (m/s)')
+# ax2.set_ylabel('Wind Direction std (deg)')
+# ax2.set_box_aspect(1)
+# ax2.legend(loc='upper left')
+# # Add text box for Positive Ri label
+# ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, fontsize=11, verticalalignment='bottom', 
+#          horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
 
-plt.show()
+# plt.show()
 
 
 ##########################################
@@ -379,92 +379,95 @@ datetime_utc = ds_m2_filtered['datetime_utc'].to_numpy()
 gap_indices = np.flatnonzero(np.diff(datetime_utc) > np.timedelta64(1, 'm')) + 1
 plot_datetime = np.insert(datetime_utc, gap_indices, datetime_utc[gap_indices])
 
-fig = plt.figure(figsize=(15, 16), constrained_layout=True)
-grid = fig.add_gridspec(8, 2, height_ratios=[1] * 7 + [0.12])
-ax1 = fig.add_subplot(grid[0, :])
-ax2, ax3, ax4, ax5, ax6, ax7 = [
-    fig.add_subplot(grid[row, :], sharex=ax1) for row in range(1, 7)
-]
-cax_wind = fig.add_subplot(grid[7, 0])
-cax_std = fig.add_subplot(grid[7, 1])
-for ax in (ax1, ax2, ax3, ax4, ax5, ax6):
-    ax.tick_params(labelbottom=False)
+# fig = plt.figure(figsize=(15, 16), constrained_layout=True)
+# grid = fig.add_gridspec(8, 2, height_ratios=[1] * 7 + [0.12])
+# ax1 = fig.add_subplot(grid[0, :])
+# ax2, ax3, ax4, ax5, ax6, ax7 = [
+#     fig.add_subplot(grid[row, :], sharex=ax1) for row in range(1, 7)
+# ]
+# cax_wind = fig.add_subplot(grid[7, 0])
+# cax_std = fig.add_subplot(grid[7, 1])
+# for ax in (ax1, ax2, ax3, ax4, ax5, ax6):
+#     ax.tick_params(labelbottom=False)
 
-ax1.plot(plot_datetime, np.insert(ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'].to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='blue')
-ax1.set_ylabel('Speed\n(m/s)', fontsize=9)
-ax1.set_title('Wind conditions at 50 m', fontsize=11)
-ax1.grid(True, alpha=0.3)
+# ax1.plot(plot_datetime, np.insert(ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'].to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='blue')
+# ax1.set_ylabel('Speed\n(m/s)', fontsize=9)
+# ax1.set_title('Wind conditions at 50 m', fontsize=11)
+# ax1.grid(True, alpha=0.3)
 
-ax2.plot(plot_datetime, np.insert(ds_m2_filtered['Avg Wind Direction @ 50m [deg]'].to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='red')
-ax2.set_ylabel('Direction\n(deg)', fontsize=9)
-ax2.grid(True, alpha=0.3)
+# ax2.plot(plot_datetime, np.insert(ds_m2_filtered['Avg Wind Direction @ 50m [deg]'].to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='red')
+# ax2.set_ylabel('Direction\n(deg)', fontsize=9)
+# ax2.grid(True, alpha=0.3)
 
-ax3.plot(plot_datetime, np.insert(wind_speed_std.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='blue', label='Speed std dev')
-ax3.plot(plot_datetime, np.insert(wind_speed_threshold.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='2 x 60-min mean')
-ax3.set_ylabel('Speed std\n(m/s)', fontsize=9)
-ax3.legend(fontsize=8)
-ax3.grid(True, alpha=0.3)
+# ax3.plot(plot_datetime, np.insert(wind_speed_std.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='blue', label='Speed std dev')
+# ax3.plot(plot_datetime, np.insert(wind_speed_threshold.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='2 x 60-min mean')
+# ax3.set_ylabel('Speed std\n(m/s)', fontsize=9)
+# ax3.legend(fontsize=8)
+# ax3.grid(True, alpha=0.3)
 
-ax4.plot(plot_datetime, np.insert(wind_direction_std.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='red', label='Direction std dev')
-ax4.plot(plot_datetime, np.insert(wind_direction_threshold.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='2 x 60-min mean')
-ax4.set_ylabel('Direction std\n(deg)', fontsize=9)
-ax4.legend(fontsize=8)
-ax4.grid(True, alpha=0.3)
+# ax4.plot(plot_datetime, np.insert(wind_direction_std.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='red', label='Direction std dev')
+# ax4.plot(plot_datetime, np.insert(wind_direction_threshold.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='2 x 60-min mean')
+# ax4.set_ylabel('Direction std\n(deg)', fontsize=9)
+# ax4.legend(fontsize=8)
+# ax4.grid(True, alpha=0.3)
 
 # Color each consecutive-minute segment by its mean density.
-def plot_kde_timeline(ax, values, ylabel, cax, colorbar_label):
-    values = values.to_numpy(dtype=float, na_value=np.nan)
-    dates = mdates.date2num(datetime_utc)
-    points = np.column_stack((dates, values))
-    consecutive = np.diff(datetime_utc) == np.timedelta64(1, 'm')
-    valid_segments = np.isfinite(values[:-1]) & np.isfinite(values[1:]) & consecutive
-    if not valid_segments.any():
-        raise ValueError(f"No consecutive finite observations available for {ylabel}.")
-    segments = np.stack((points[:-1], points[1:]), axis=1)[valid_segments]
-    color_norm = mcolors.Normalize(vmin=np.nanmin(values), vmax=np.nanmax(values))
-    lines = LineCollection(segments, cmap='RdYlGn', norm=color_norm, linewidth=1)
-    lines.set_array(((values[:-1] + values[1:]) / 2)[valid_segments])
-    ax.add_collection(lines)
-    ax.update_datalim(points[np.isfinite(values)])
-    ax.autoscale_view()
-    ax.set_ylabel(ylabel, fontsize=9)
-    fig.colorbar(lines, cax=cax, orientation='horizontal')
-    cax.set_xlabel(colorbar_label, fontsize=9)
-    cax.tick_params(labelsize=8)
-    ax.grid(True, alpha=0.3)
+# def plot_kde_timeline(ax, values, ylabel, cax, colorbar_label):
+#     values = values.to_numpy(dtype=float, na_value=np.nan)
+#     dates = mdates.date2num(datetime_utc)
+#     points = np.column_stack((dates, values))
+#     consecutive = np.diff(datetime_utc) == np.timedelta64(1, 'm')
+#     valid_segments = np.isfinite(values[:-1]) & np.isfinite(values[1:]) & consecutive
+#     if not valid_segments.any():
+#         raise ValueError(f"No consecutive finite observations available for {ylabel}.")
+#     segments = np.stack((points[:-1], points[1:]), axis=1)[valid_segments]
+#     color_norm = mcolors.Normalize(vmin=np.nanmin(values), vmax=np.nanmax(values))
+#     lines = LineCollection(segments, cmap='RdYlGn', norm=color_norm, linewidth=1)
+#     lines.set_array(((values[:-1] + values[1:]) / 2)[valid_segments])
+#     ax.add_collection(lines)
+#     ax.update_datalim(points[np.isfinite(values)])
+#     ax.autoscale_view()
+#     ax.set_ylabel(ylabel, fontsize=9)
+#     fig.colorbar(lines, cax=cax, orientation='horizontal')
+#     cax.set_xlabel(colorbar_label, fontsize=9)
+#     cax.tick_params(labelsize=8)
+#     ax.grid(True, alpha=0.3)
 
 
-plot_kde_timeline(ax5, wind_kde_time, 'Wind KDE', cax_wind, 'Wind KDE density [1 / ((m/s) * deg)]')
-plot_kde_timeline(ax6, std_kde_time, 'Std KDE', cax_std, 'Std KDE density [1 / ((m/s) * deg)]')
+# plot_kde_timeline(ax5, wind_kde_time, 'Wind KDE', cax_wind, 'Wind KDE density [1 / ((m/s) * deg)]')
+# plot_kde_timeline(ax6, std_kde_time, 'Std KDE', cax_std, 'Std KDE density [1 / ((m/s) * deg)]')
 
-ax7.plot(plot_datetime, np.insert(vector_comb_change.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='purple', linewidth=0.8, label='Vector step')
-ax7.axhline(vector_chang_thres, color='black', linestyle='--', label=f'Mean + 2 std: {vector_chang_thres:.2f} m/s')
-ax7.set_xlabel('Datetime (UTC)')
-ax7.set_ylabel('Vector step\n(m/s)', fontsize=9)
-ax7.legend(fontsize=8)
-ax7.grid(True, alpha=0.3)
+# ax7.plot(plot_datetime, np.insert(vector_comb_change.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='purple', linewidth=0.8, label='Vector step')
+# ax7.axhline(vector_chang_thres, color='black', linestyle='--', label=f'Mean + 2 std: {vector_chang_thres:.2f} m/s')
+# ax7.set_xlabel('Datetime (UTC)')
+# ax7.set_ylabel('Vector step\n(m/s)', fontsize=9)
+# ax7.legend(fontsize=8)
+# ax7.grid(True, alpha=0.3)
 
-plt.show()
+# plt.show()
 ##############################################################################
 # With the joint variability score for wind speed and direction, we can now also 
 # identify periods where both wind speed and direction exhibit significant variability.
 # This can be useful for detecting turbulent conditions or rapid changes in wind patterns.
 
 # we can create an output .csv file containg the UTC time, the wind speed, direction, their stds, and the joint variability score.
-# output_df = pd.DataFrame({
-#     'datetime_utc': ds_m2_filtered['datetime_utc'],
-#     'wind_speed': ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'],
-#     'abs_ws_chng': ds_m2_filtered['abs_ws_chng'],
-#     'wind_direction': ds_m2_filtered['Avg Wind Direction @ 50m [deg]'],
-#     'abs_wd_chng': ds_m2_filtered['abs_wd_chng'],
-#     'wind_speed_std': wind_speed_std,
-#     'wind_direction_std': wind_direction_std,
-#     'vector_comb_change': ds_m2_filtered['vector_comb_change'],
-#     'vector_shift_event': ds_m2_filtered['vector_shift_event']
-# })
+#also with the wind and std KDE densities.
+output_df = pd.DataFrame({
+    'datetime_utc': ds_m2_filtered['datetime_utc'],
+    'wind_speed': ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'],
+    'abs_ws_chng': ds_m2_filtered['abs_ws_chng'],
+    'wind_direction': ds_m2_filtered['Avg Wind Direction @ 50m [deg]'],
+    'abs_wd_chng': ds_m2_filtered['abs_wd_chng'],
+    'wind_speed_std': wind_speed_std,
+    'wind_direction_std': wind_direction_std,
+    'vector_comb_change': ds_m2_filtered['vector_comb_change'],
+    'vector_shift_event': ds_m2_filtered['vector_shift_event'],
+    'wind_kde_density': wind_kde_time,
+    'std_kde_density': std_kde_time
+})
 
-# csv_name = '2026_JanNov_1min_wind_variability.csv'
-# csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), csv_name)
-# output_df.to_csv(csv_path, index=False)
+csv_name = '2026_JanNov_1min_wind_variability.csv'
+csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), csv_name)
+output_df.to_csv(csv_path, index=False)
 
-# print(f'Wind variability data saved to {csv_path}')
+print(f'Wind variability data saved to {csv_path}')
