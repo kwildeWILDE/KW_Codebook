@@ -502,6 +502,63 @@ may7_ax1.set_xlim(may7_start, may7_end)
 
 plt.show()
 ##############################################################################
+#Do the same spcific timeseries plot but for July 23-29, 2026 (UTC).
+
+july23_start = pd.Timestamp('2026-07-23 00:00:00')
+july23_end = pd.Timestamp('2026-07-29 23:00:00')
+july23_mask = (datetime_utc >= july23_start) & (datetime_utc <= july23_end)
+july23_datetime = datetime_utc[july23_mask]
+if july23_datetime.size == 0:
+    raise ValueError("No observations are available from 00:00 UTC on July 23 through 23:00 UTC on July 29, 2026.")
+
+july23_gap_indices = np.flatnonzero(np.diff(july23_datetime) > np.timedelta64(1, 'm')) + 1
+july23_plot_datetime = np.insert(july23_datetime, july23_gap_indices, july23_datetime[july23_gap_indices])
+july23_fig = plt.figure(figsize=(15, 16), constrained_layout=True)
+july23_grid = july23_fig.add_gridspec(8, 2, height_ratios=[1] * 7 + [0.12])
+july23_ax1 = july23_fig.add_subplot(july23_grid[0, :])
+july23_ax2, july23_ax3, july23_ax4, july23_ax5, july23_ax6, july23_ax7 = [
+    july23_fig.add_subplot(july23_grid[row, :], sharex=july23_ax1) for row in range(1, 7)
+]
+july23_cax_wind = july23_fig.add_subplot(july23_grid[7, 0])
+july23_cax_std = july23_fig.add_subplot(july23_grid[7, 1])
+for ax in (july23_ax1, july23_ax2, july23_ax3, july23_ax4, july23_ax5, july23_ax6):
+    ax.tick_params(labelbottom=False)
+
+july23_ax1.plot(july23_plot_datetime, np.insert(ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'].to_numpy(dtype=float, na_value=np.nan)[july23_mask], july23_gap_indices, np.nan), color='blue')
+july23_ax1.set_ylabel('Speed\n(m/s)', fontsize=9)
+july23_ax1.set_title('Wind conditions at 50 m (July 23–29, 2026 UTC)', fontsize=11)
+july23_ax1.grid(True, alpha=0.3)
+
+july23_ax2.plot(july23_plot_datetime, np.insert(ds_m2_filtered['Avg Wind Direction @ 50m [deg]'].to_numpy(dtype=float, na_value=np.nan)[july23_mask], july23_gap_indices, np.nan), color='red')
+july23_ax2.set_ylabel('Direction\n(deg)', fontsize=9)
+july23_ax2.grid(True, alpha=0.3)
+
+july23_ax3.plot(july23_plot_datetime, np.insert(wind_speed_std.to_numpy(dtype=float, na_value=np.nan)[july23_mask], july23_gap_indices, np.nan), color='blue', label='Speed std dev')
+july23_ax3.plot(july23_plot_datetime, np.insert(wind_speed_threshold.to_numpy(dtype=float, na_value=np.nan)[july23_mask], july23_gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='2 x 60-min mean')
+july23_ax3.set_ylabel('Speed std\n(m/s)', fontsize=9)
+july23_ax3.legend(fontsize=8)
+july23_ax3.grid(True, alpha=0.3)
+
+july23_ax4.plot(july23_plot_datetime, np.insert(wind_direction_std.to_numpy(dtype=float, na_value=np.nan)[july23_mask], july23_gap_indices, np.nan), color='red', label='Direction std dev')
+july23_ax4.plot(july23_plot_datetime, np.insert(wind_direction_threshold.to_numpy(dtype=float, na_value=np.nan)[july23_mask], july23_gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='2 x 60-min mean')
+july23_ax4.set_ylabel('Direction std\n(deg)', fontsize=9)
+july23_ax4.legend(fontsize=8)
+july23_ax4.grid(True, alpha=0.3)
+
+plot_kde_timeline(july23_ax5, wind_kde_time[july23_mask], 'Wind KDE', july23_cax_wind, 'Wind KDE density [1 / ((m/s) * deg)]', july23_datetime, wind_kde_time)
+plot_kde_timeline(july23_ax6, std_kde_time[july23_mask], 'Std KDE', july23_cax_std, 'Std KDE density [1 / ((m/s) * deg)]', july23_datetime, std_kde_time)
+
+july23_ax7.plot(july23_plot_datetime, np.insert(vector_comb_change.to_numpy(dtype=float, na_value=np.nan)[july23_mask], july23_gap_indices, np.nan), color='purple', linewidth=0.8, label='Vector step')
+july23_ax7.axhline(vector_chang_thres, color='black', linestyle='--', label=f'Mean + 2 std: {vector_chang_thres:.2f} m/s')
+july23_ax7.set_xlabel('Datetime (UTC)')
+july23_ax7.set_ylabel('Vector step\n(m/s)', fontsize=9)
+july23_ax7.legend(fontsize=8)
+july23_ax7.grid(True, alpha=0.3)
+july23_ax1.set_xlim(july23_start, july23_end)
+
+plt.show()
+
+##############################################################################
 # With the joint variability score for wind speed and direction, we can now also 
 # identify periods where both wind speed and direction exhibit significant variability.
 # This can be useful for detecting turbulent conditions or rapid changes in wind patterns.
