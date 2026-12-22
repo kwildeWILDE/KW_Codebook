@@ -639,14 +639,19 @@ ax8.legend(loc='upper left')
 cmap = plt.cm.RdYlGn
 norm = mcolors.Normalize(vmin=0, vmax=1)
 
-def plot_kde_timeline(ax, values, ylabel, label):
+def plot_kde_timeline(ax, values, ylabel, label, timestamps=datetime_utc,
+                      consecutive_steps=consecutive, normalization_values=None):
     finite = np.isfinite(values)
-    value_norm = mcolors.Normalize(vmin=values[finite].min(), vmax=values[finite].max())
+    if normalization_values is None:
+        normalization_values = values
+    finite_reference = np.isfinite(normalization_values)
+    value_norm = mcolors.Normalize(vmin=normalization_values[finite_reference].min(),
+                                   vmax=normalization_values[finite_reference].max())
     normalized = value_norm(values)
-    dates = mdates.date2num(datetime_utc)
+    dates = mdates.date2num(timestamps)
     points = np.column_stack((dates, values))
     segments = np.stack((points[:-1], points[1:]), axis=1)
-    valid_segments = finite[:-1] & finite[1:] & consecutive
+    valid_segments = finite[:-1] & finite[1:] & consecutive_steps
     lines = LineCollection(segments[valid_segments], cmap=cmap, norm=norm, linewidth=1.5)
     lines.set_array(normalized[:-1][valid_segments])
     ax.add_collection(lines)
@@ -682,46 +687,151 @@ for ax in (ax1, ax2, ax3, ax4, ax5, ax6, ax7, ax8):
     ax.set_xlim(x_min, x_max)
 
 plt.show()
-
 #########################################################
-# Export the filtered observations and their KDE values for Jan 1 through Nov 1 (UTC).
-export_dates = (
-    (ds_m2_filtered_sorted['datetime_utc'] >= '2026-01-01')
-    & (ds_m2_filtered_sorted['datetime_utc'] < '2026-11-02')
-)
-csv_data = ds_m2_filtered_sorted.loc[export_dates, [
-    'datetime_utc',
-    'Avg Temperature @ 50m [deg C]',
-    'Avg Specific Humidity [g/Kg]',
-    'Avg Avg Wind Speed @ 50m [m/s]',
-    'Avg Turbulence Intensity @ 50m',
-    'kde_value',
-    'kde_ti_value',
-    'kde_sh_value',
-    'kde_ws_sh_value',
-    'scipy_kde_value',
-    'kde_absolute_difference',
-]].rename(columns={
-    'datetime_utc': 'Date Time (UTC)',
-    'Avg Temperature @ 50m [deg C]': 'Temperature at 50m (°C)',
-    'Avg Specific Humidity [g/Kg]': 'Specific Humidity at 2m (g/Kg)',
-    'Avg Avg Wind Speed @ 50m [m/s]': 'Wind Speed at 50m (m/s)',
-    'Avg Turbulence Intensity @ 50m': 'Turbulence Intensity at 50m',
-    'kde_value': 'WindSP & Temp KDE',
-    'kde_ti_value': 'WindSP & Turb Int KDE',
-    'kde_sh_value': 'Temp & SH KDE',
-    'kde_ws_sh_value': 'WS & SH KDE',
-    'scipy_kde_value': 'SciPy KDE',
-    'kde_absolute_difference': 'KDE absolute difference',
-})
-if csv_data.empty:
-    raise ValueError("No filtered observations are available for Jan 1 through Nov 1, 2026 (UTC).")
-csv_data['Silverman bandwidth factor'] = kde.factor
-csv_data['H wind speed variance'] = H[0, 0]
-csv_data['H wind speed-temperature covariance'] = H[0, 1]
-csv_data['H temperature variance'] = H[1, 1]
+# create a similar timeline plot for the atmospheric and KDE values but for May 7,2026 
+# from 00:00 - 23:00 UTC.
+may7_start = pd.Timestamp('2026-05-07 00:00:00')
+may7_end = pd.Timestamp('2026-05-08 00:00:00')
+may7_mask = (datetime_utc >= may7_start) & (datetime_utc < may7_end)
+may7_datetime = datetime_utc[may7_mask]
+if may7_datetime.size == 0:
+    raise ValueError("No observations are available for May 7, 2026 (UTC).")
 
-csv_name = '2026_Jan1_Nov1_wind_temp_ti_kde_50m.csv'
-csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), csv_name)
-csv_data.to_csv(csv_path, index=False)
-print(f"Saved {len(csv_data)} observations to {os.path.abspath(csv_path)}")
+may7_consecutive = np.diff(may7_datetime) == np.timedelta64(1, 'h')
+may7_gap_indices = np.flatnonzero(~may7_consecutive) + 1
+may7_plot_datetime = np.insert(may7_datetime, may7_gap_indices, may7_datetime[may7_gap_indices])
+may7_fig, may7_axes = plt.subplots(8, 1, figsize=(14, 16), sharex=True, constrained_layout=True)
+may7_fig.suptitle('Time Series and Bivariate KDE Values (May 7, 2026 UTC)',
+                  fontsize=12, fontweight='bold')
+for ax, values, ylabel, label, color in zip(
+    may7_axes[:4],
+    (wind_speed, temperature, turbulence_intensity, specific_humidity),
+    ('WS (m/s)', 'T (°C)', 'TI', 'SH (g/Kg)'),
+    ('Wind Speed at 50m', 'Temperature at 50m', 'Turbulence Intensity at 50m',
+     'Specific Humidity at 2m'),
+    ('blue', 'red', 'purple', 'green'),
+):
+    ax.plot(may7_plot_datetime, np.insert(values[may7_mask], may7_gap_indices, np.nan),
+            color=color, label=label, linewidth=1)
+    ax.set_ylabel(ylabel, fontsize=10)
+    ax.legend(loc='upper left')
+
+for ax, values, ylabel in zip(
+    may7_axes[4:],
+    (kde_ws_sh_values, kde_line_values, kde_ti_values, kde_ts_values),
+    ('WS + SH KDE', 'WS + T KDE', 'WS + TI KDE', 'T + SH KDE'),
+):
+    may7_values = values[may7_mask]
+    ax.plot(may7_plot_datetime, np.insert(may7_values, may7_gap_indices, np.nan), linewidth=1)
+    if np.isfinite(may7_values).any():
+        plot_kde_timeline(ax, may7_values, ylabel, 'KDE', may7_datetime,
+                          may7_consecutive, values)
+    else:
+        print(f"No finite {ylabel} values are available for May 7, 2026 (UTC).")
+        ax.set_ylabel(ylabel, fontsize=10)
+
+may7_axes[-1].set_xlabel('Hour (UTC)', fontsize=11)
+may7_axes[-1].xaxis.set_major_formatter(mdates.DateFormatter('%H:%M', tz=mdates.UTC))
+may7_axes[-1].xaxis.set_major_locator(mdates.HourLocator(byhour=range(0, 24, 2), tz=mdates.UTC))
+for ax in may7_axes:
+    ax.grid(True, alpha=0.3)
+    ax.set_xlim(may7_start, may7_end - pd.Timedelta(hours=1))
+
+may7_cbar = may7_fig.colorbar(sm, ax=may7_axes, orientation='horizontal', pad=0.06, fraction=0.04)
+may7_cbar.set_label('KDE normalized within each series (0=Low, 1=High)', fontsize=10)
+plt.show()
+#########################################################
+# do the same for July 23 - 29, 2026 (UTC).
+july23_start = pd.Timestamp('2026-07-23 00:00:00')
+july30_start = pd.Timestamp('2026-07-30 00:00:00')
+july23_mask = (datetime_utc >= july23_start) & (datetime_utc < july30_start)
+july23_datetime = datetime_utc[july23_mask]
+if july23_datetime.size == 0:
+    raise ValueError("No observations are available for July 23-29, 2026 (UTC).")
+
+july23_consecutive = np.diff(july23_datetime) == np.timedelta64(1, 'h')
+july23_gap_indices = np.flatnonzero(~july23_consecutive) + 1
+july23_plot_datetime = np.insert(july23_datetime, july23_gap_indices, july23_datetime[july23_gap_indices])
+july23_fig, july23_axes = plt.subplots(8, 1, figsize=(14, 16), sharex=True, constrained_layout=True)
+july23_fig.suptitle('Time Series and Bivariate KDE Values (July 23-29, 2026 UTC)',
+                  fontsize=12, fontweight='bold')
+for ax, values, ylabel, label, color in zip(
+    july23_axes[:4],
+    (wind_speed, temperature, turbulence_intensity, specific_humidity),
+    ('WS (m/s)', 'T (°C)', 'TI', 'SH (g/Kg)'),
+    ('Wind Speed at 50m', 'Temperature at 50m', 'Turbulence Intensity at 50m',
+     'Specific Humidity at 2m'),
+    ('blue', 'red', 'purple', 'green'),
+):
+    ax.plot(july23_plot_datetime, np.insert(values[july23_mask], july23_gap_indices, np.nan),
+            color=color, label=label, linewidth=1)
+    ax.set_ylabel(ylabel, fontsize=10)
+    ax.legend(loc='upper left')
+
+for ax, values, ylabel in zip(
+    july23_axes[4:],
+    (kde_ws_sh_values, kde_line_values, kde_ti_values, kde_ts_values),
+    ('WS + SH KDE', 'WS + T KDE', 'WS + TI KDE', 'T + SH KDE'),
+):
+    july23_values = values[july23_mask]
+    ax.plot(july23_plot_datetime, np.insert(july23_values, july23_gap_indices, np.nan), linewidth=1)
+    if np.isfinite(july23_values).any():
+        plot_kde_timeline(ax, july23_values, ylabel, 'KDE', july23_datetime,
+                          july23_consecutive, values)
+    else:
+        print(f"No finite {ylabel} values are available for July 23-29, 2026 (UTC).")
+        ax.set_ylabel(ylabel, fontsize=10)
+
+july23_axes[-1].set_xlabel('Hour (UTC)', fontsize=10, rotation=0)
+july23_axes[-1].xaxis.set_major_formatter(mdates.DateFormatter('%H:%M', tz=mdates.UTC))
+july23_axes[-1].xaxis.set_major_locator(mdates.HourLocator(byhour=range(0, 24, 6), tz=mdates.UTC))
+for ax in july23_axes:
+    ax.grid(True, alpha=0.3)
+    ax.set_xlim(july23_start, july30_start - pd.Timedelta(hours=1))
+
+july23_cbar = july23_fig.colorbar(sm, ax=july23_axes, orientation='horizontal', pad=0.06, fraction=0.04)
+july23_cbar.set_label('KDE normalized within each series (0=Low, 1=High)', fontsize=10)
+plt.show()
+#########################################################
+#########################################################
+# # Export the filtered observations and their KDE values for Jan 1 through Nov 1 (UTC).
+# export_dates = (
+#     (ds_m2_filtered_sorted['datetime_utc'] >= '2026-01-01')
+#     & (ds_m2_filtered_sorted['datetime_utc'] < '2026-11-02')
+# )
+# csv_data = ds_m2_filtered_sorted.loc[export_dates, [
+#     'datetime_utc',
+#     'Avg Temperature @ 50m [deg C]',
+#     'Avg Specific Humidity [g/Kg]',
+#     'Avg Avg Wind Speed @ 50m [m/s]',
+#     'Avg Turbulence Intensity @ 50m',
+#     'kde_value',
+#     'kde_ti_value',
+#     'kde_sh_value',
+#     'kde_ws_sh_value',
+#     'scipy_kde_value',
+#     'kde_absolute_difference',
+# ]].rename(columns={
+#     'datetime_utc': 'Date Time (UTC)',
+#     'Avg Temperature @ 50m [deg C]': 'Temperature at 50m (°C)',
+#     'Avg Specific Humidity [g/Kg]': 'Specific Humidity at 2m (g/Kg)',
+#     'Avg Avg Wind Speed @ 50m [m/s]': 'Wind Speed at 50m (m/s)',
+#     'Avg Turbulence Intensity @ 50m': 'Turbulence Intensity at 50m',
+#     'kde_value': 'WindSP & Temp KDE',
+#     'kde_ti_value': 'WindSP & Turb Int KDE',
+#     'kde_sh_value': 'Temp & SH KDE',
+#     'kde_ws_sh_value': 'WS & SH KDE',
+#     'scipy_kde_value': 'SciPy KDE',
+#     'kde_absolute_difference': 'KDE absolute difference',
+# })
+# if csv_data.empty:
+#     raise ValueError("No filtered observations are available for Jan 1 through Nov 1, 2026 (UTC).")
+# csv_data['Silverman bandwidth factor'] = kde.factor
+# csv_data['H wind speed variance'] = H[0, 0]
+# csv_data['H wind speed-temperature covariance'] = H[0, 1]
+# csv_data['H temperature variance'] = H[1, 1]
+
+# csv_name = '2026_Jan1_Nov1_wind_temp_ti_kde_50m.csv'
+# csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), csv_name)
+# csv_data.to_csv(csv_path, index=False)
+# print(f"Saved {len(csv_data)} observations to {os.path.abspath(csv_path)}")
