@@ -466,10 +466,27 @@ may7_min_height = 0   # m AGL
 may7_max_height = 500   # m AGL
 may7_start = pd.Timestamp('2026-05-07 00:00:00')
 may7_end = pd.Timestamp('2026-05-07 23:00:00')
-may7_speed = ds_merged['WS_comb'].sel(time=slice(may7_start, may7_end),
-                                      height=slice(may7_min_height, may7_max_height)).compute()
-if may7_speed.sizes['time'] == 0:
+may7_max_gap = pd.Timedelta(minutes=40)
+may7_z01_speed = ds_merged['WS_z01'].sel(
+    time=slice(may7_start - may7_max_gap, may7_end + may7_max_gap),
+    height=slice(may7_min_height, may7_max_height)).transpose('time', 'height').compute()
+if may7_z01_speed.sel(time=slice(may7_start, may7_end)).sizes['time'] == 0:
     raise ValueError("No observations are available from 00:00 UTC through 23:00 UTC on May 7, 2026.")
+
+# Interpolate only between Z01 readings within the selected maximum gap.
+def interpolate_z01(series, max_gap):
+    observed_times = pd.Series(series.index, index=series.index).where(series.notna())
+    gap = observed_times.bfill() - observed_times.ffill()
+    return series.interpolate(method='time', limit_area='inside').where(
+        series.notna() | (gap <= max_gap))
+
+may7_z01_interpolated = xr.DataArray(
+    may7_z01_speed.to_pandas().apply(interpolate_z01, max_gap=may7_max_gap))
+may7_z01_interpolated = may7_z01_interpolated.sel(time=slice(may7_start, may7_end))
+may7_z02_speed = ds_merged['WS_z02'].sel(
+    time=may7_z01_interpolated.time, height=may7_z01_interpolated.height).compute()
+may7_speed = xr.concat([may7_z01_interpolated, may7_z02_speed],
+                       dim='instrument').mean('instrument', skipna=True)
 
 # Snap directions using the same rule as wind speed, then align both instruments
 # by time and height. Circular averaging handles directions around 0/360 degrees.
@@ -490,15 +507,19 @@ if may7_heights.size == 0:
     raise ValueError(f"No wind speed or direction data are available at {may7_min_height}-{may7_max_height} m during the requested time range.")
 
 may7_fig, (may7_ax1, may7_ax2) = plt.subplots(2, 1, figsize=(15, 8), sharex=True, layout='constrained')
+may7_heatmap = may7_ax1.pcolormesh(
+    may7_speed.time.to_numpy(), may7_speed.height.to_numpy(),
+    may7_speed.transpose('height', 'time').to_numpy(), shading='nearest', cmap='viridis')
 may7_norm = plt.Normalize(vmin=may7_min_height, vmax=may7_max_height)
 may7_cmap = plt.get_cmap('coolwarm')
 for height in may7_heights:
     color = may7_cmap(may7_norm(height))
-    may7_ax1.plot(may7_speed.time.to_numpy(), may7_speed.sel(height=height).to_numpy(), color=color, marker='.')
     may7_ax2.plot(may7_direction.time.to_numpy(), may7_direction.sel(height=height).to_numpy(), color=color, marker='.')    
 
-may7_ax1.set_ylabel('Wind speed (m/s)')
-may7_ax1.set_title('Combined Z01 and Z02 wind speed and direction, May 7, 2026 (UTC)')
+may7_ax1.set_ylabel('Height (m AGL)')
+may7_ax1.set_ylim(may7_min_height, may7_max_height)
+may7_ax1.set_title('Combined Z01 and Z02 wind speed and direction, May 7, 2026 (UTC)\n'
+                   f'Z01 wind speed interpolated across gaps up to {may7_max_gap / pd.Timedelta(minutes=1):g} minutes')
 may7_ax2.set_ylabel('Wind direction (degrees)')
 may7_ax2.set_xlabel('Time (UTC)')
 may7_ax2.set_ylim(0, 560)
@@ -508,8 +529,9 @@ may7_ax2.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M'))
 for ax in (may7_ax1, may7_ax2):
     ax.grid(True, alpha=0.3)
 may7_ax1.set_xlim(may7_start, may7_end)
+may7_fig.colorbar(may7_heatmap, ax=may7_ax1, label='Wind speed (m/s)')
 may7_fig.colorbar(plt.cm.ScalarMappable(norm=may7_norm, cmap=may7_cmap),
-                  ax=[may7_ax1, may7_ax2], label='Height (m AGL)')
+                  ax=may7_ax2, label='Height (m AGL)')
 
 plt.show()
 ## Make sure that it inludes the height of wind speed  and direction for both instruments.
@@ -525,11 +547,22 @@ jul23_start = pd.Timestamp('2026-07-23 00:00:00')
 jul23_end = pd.Timestamp('2026-07-30 00:00:00')  # exclusive
 jul23_min_height = 0
 jul23_max_height = 500
+jul23_max_gap = pd.Timedelta(minutes=40)
+jul23_last_time = jul23_end - pd.Timedelta(minutes=10)
 
-jul23_speed = ds_merged['WS_comb'].sel(time=slice(jul23_start, jul23_end - pd.Timedelta(minutes=10)),
-                                      height=slice(jul23_min_height, jul23_max_height)).compute()
-if jul23_speed.sizes['time'] == 0:
+jul23_z01_speed = ds_merged['WS_z01'].sel(
+    time=slice(jul23_start - jul23_max_gap, jul23_last_time + jul23_max_gap),
+    height=slice(jul23_min_height, jul23_max_height)).transpose('time', 'height').compute()
+if jul23_z01_speed.sel(time=slice(jul23_start, jul23_last_time)).sizes['time'] == 0:
     raise ValueError("No observations are available from July 23 through July 29, 2026 (UTC).")
+
+jul23_z01_interpolated = xr.DataArray(
+    jul23_z01_speed.to_pandas().apply(interpolate_z01, max_gap=jul23_max_gap))
+jul23_z01_interpolated = jul23_z01_interpolated.sel(time=slice(jul23_start, jul23_last_time))
+jul23_z02_speed = ds_merged['WS_z02'].sel(
+    time=jul23_z01_interpolated.time, height=jul23_z01_interpolated.height).compute()
+jul23_speed = xr.concat([jul23_z01_interpolated, jul23_z02_speed],
+                        dim='instrument').mean('instrument', skipna=True)
 
 # Snap directions using the same rule as wind speed, then align both instruments
 # by time and height. Circular averaging handles directions around 0/360 degrees.
@@ -550,15 +583,19 @@ if jul23_heights.size == 0:
     raise ValueError(f"No wind speed or direction data are available at {jul23_min_height}-{jul23_max_height} m during the requested time range.")
 
 jul23_fig, (jul23_ax1, jul23_ax2) = plt.subplots(2, 1, figsize=(15, 8), sharex=True, layout='constrained')
+jul23_heatmap = jul23_ax1.pcolormesh(
+    jul23_speed.time.to_numpy(), jul23_speed.height.to_numpy(),
+    jul23_speed.transpose('height', 'time').to_numpy(), shading='nearest', cmap='viridis')
 jul23_norm = plt.Normalize(vmin=jul23_min_height, vmax=jul23_max_height)
 jul23_cmap = plt.get_cmap('coolwarm')
 for height in jul23_heights:
     color = jul23_cmap(jul23_norm(height))
-    jul23_ax1.plot(jul23_speed.time.to_numpy(), jul23_speed.sel(height=height).to_numpy(), color=color, marker='.')
     jul23_ax2.plot(jul23_direction.time.to_numpy(), jul23_direction.sel(height=height).to_numpy(), color=color, marker='.')
 
-jul23_ax1.set_ylabel('Wind speed (m/s)')
-jul23_ax1.set_title('Combined Z01 and Z02 wind speed and direction, July 23-29, 2026 (UTC)')
+jul23_ax1.set_ylabel('Height (m AGL)')
+jul23_ax1.set_ylim(jul23_min_height, jul23_max_height)
+jul23_ax1.set_title('Combined Z01 and Z02 wind speed and direction, July 23-29, 2026 (UTC)\n'
+                    f'Z01 wind speed interpolated across gaps up to {jul23_max_gap / pd.Timedelta(minutes=1):g} minutes')
 jul23_ax2.set_ylabel('Wind direction (degrees)')
 jul23_ax2.set_xlabel('Time (UTC)')
 jul23_ax2.set_ylim(0, 560)
@@ -568,7 +605,8 @@ jul23_ax2.xaxis.set_major_formatter(mdates.DateFormatter('%b %d'))
 for ax in (jul23_ax1, jul23_ax2):
     ax.grid(True, alpha=0.3)
 jul23_ax1.set_xlim(jul23_start, jul23_end)
+jul23_fig.colorbar(jul23_heatmap, ax=jul23_ax1, label='Wind speed (m/s)')
 jul23_fig.colorbar(plt.cm.ScalarMappable(norm=jul23_norm, cmap=jul23_cmap),
-                  ax=[jul23_ax1, jul23_ax2], label='Height (m AGL)')
+                  ax=jul23_ax2, label='Height (m AGL)')
 
 plt.show()
