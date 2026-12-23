@@ -460,11 +460,14 @@ fig.suptitle('2026 Monthly Diurnal Cycle of Mean Wind Speed from Combined lidar 
 plt.show()
 #################################################################################
 # Combined Z01 and Z02 wind speed and direction, 00:00-23:00 UTC May 7.
-# Use the existing 10-minute grid and the 40-500 m range.
+# Use the existing 10-minute grid. Set the height limits to 40 and 300
+# to show the original lower range, or 0 and 500 for the full Z01 range.
+may7_min_height = 0   # m AGL
+may7_max_height = 500   # m AGL
 may7_start = pd.Timestamp('2026-05-07 00:00:00')
 may7_end = pd.Timestamp('2026-05-07 23:00:00')
 may7_speed = ds_merged['WS_comb'].sel(time=slice(may7_start, may7_end),
-                                      height=slice(40, 500)).compute()
+                                      height=slice(may7_min_height, may7_max_height)).compute()
 if may7_speed.sizes['time'] == 0:
     raise ValueError("No observations are available from 00:00 UTC through 23:00 UTC on May 7, 2026.")
 
@@ -484,22 +487,22 @@ may7_direction = (np.rad2deg(np.arctan2(may7_sin, may7_cos)) % 360).where(
 may7_has_data = may7_speed.notnull().any('time') | may7_direction.notnull().any('time')
 may7_heights = may7_speed.height.where(may7_has_data, drop=True).to_numpy()
 if may7_heights.size == 0:
-    raise ValueError("No wind speed or direction data are available at 40-500 m during the requested time range.")
+    raise ValueError(f"No wind speed or direction data are available at {may7_min_height}-{may7_max_height} m during the requested time range.")
 
 may7_fig, (may7_ax1, may7_ax2) = plt.subplots(2, 1, figsize=(15, 8), sharex=True, layout='constrained')
-may7_norm = plt.Normalize(vmin=40, vmax=500)
+may7_norm = plt.Normalize(vmin=may7_min_height, vmax=may7_max_height)
 may7_cmap = plt.get_cmap('coolwarm')
 for height in may7_heights:
     color = may7_cmap(may7_norm(height))
-    may7_ax1.plot(may7_speed.time.to_numpy(), may7_speed.sel(height=height).to_numpy(), color=color)
-    may7_ax2.plot(may7_direction.time.to_numpy(), may7_direction.sel(height=height).to_numpy(), color=color)
+    may7_ax1.plot(may7_speed.time.to_numpy(), may7_speed.sel(height=height).to_numpy(), color=color, marker='.')
+    may7_ax2.plot(may7_direction.time.to_numpy(), may7_direction.sel(height=height).to_numpy(), color=color, marker='.')    
 
 may7_ax1.set_ylabel('Wind speed (m/s)')
 may7_ax1.set_title('Combined Z01 and Z02 wind speed and direction, May 7, 2026 (UTC)')
 may7_ax2.set_ylabel('Wind direction (degrees)')
 may7_ax2.set_xlabel('Time (UTC)')
 may7_ax2.set_ylim(0, 560)
-may7_ax2.set_yticks([0, 90, 180, 270, 360, 450, 540])
+may7_ax2.set_yticks([0, 90, 180, 270, 360, 450])
 may7_ax2.xaxis.set_major_locator(mdates.HourLocator(interval=3))
 may7_ax2.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M'))
 for ax in (may7_ax1, may7_ax2):
@@ -511,8 +514,8 @@ may7_fig.colorbar(plt.cm.ScalarMappable(norm=may7_norm, cmap=may7_cmap),
 plt.show()
 ## Make sure that it inludes the height of wind speed  and direction for both instruments.
 print("Available heights (m AGL):")
-print("Z01 wind speed:", ds_z01['WS'].height.to_numpy())
-print("Z01 wind direction:", ds_z01['WD'].height.to_numpy())
-print("Z02 wind speed:", ds_z02['wind_speed'].distance.to_numpy())
-print("Z02 wind direction:", ds_z02['wind_direction'].distance.to_numpy())
-# do tomorrow. 
+# print("Z01 wind speed:", ds_z01['WS'].height.to_numpy())
+# print("Z01 wind direction:", ds_z01['WD'].height.to_numpy())
+# print("Z02 wind speed:", ds_z02['wind_speed'].distance.to_numpy())
+# print("Z02 wind direction:", ds_z02['wind_direction'].distance.to_numpy())
+########################################################################
