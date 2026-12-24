@@ -430,6 +430,8 @@ hourly_plot_data = pd.DataFrame({
     'wind_kde': wind_kde_time,
     'std_kde': std_kde_time,
     'vector_change': vector_comb_change,
+    'abs_ws_chng': ds_m2_filtered['abs_ws_chng'],
+    'abs_wd_chng': ds_m2_filtered['abs_wd_chng'],
 }).loc[hourly_valid_minutes].set_index('datetime_utc').resample('1h').mean().reindex(ds_m2_hourly.index)
 hourly_vector_threshold = hourly_plot_data['vector_change'].mean() + 2 * hourly_plot_data['vector_change'].std()
 
@@ -608,28 +610,28 @@ july23_ax1.set_xlim(july23_start, july23_end)
 plt.show()
 
 ##############################################################################
-# With the joint variability score for wind speed and direction, we can now also 
-# identify periods where both wind speed and direction exhibit significant variability.
-# This can be useful for detecting turbulent conditions or rapid changes in wind patterns.
+# Export complete hourly observations, using the same averages as the overall plot.
+# Change columns are means of the existing minute-to-minute changes.
+hourly_vector_change = hourly_plot_data['vector_change']
+hourly_vector_event = hourly_vector_change.gt(hourly_vector_threshold).where(
+    hourly_vector_change.notna() & np.isfinite(hourly_vector_threshold)
+).astype('boolean')
+output_df = pd.DataFrame({
+    'datetime_utc': ds_m2_hourly.index,
+    'wind_speed': ds_m2_hourly['Avg Wind Speed @ 50m [m/s]'],
+    'abs_ws_chng': hourly_plot_data['abs_ws_chng'],
+    'wind_direction': ds_m2_hourly['Avg Wind Direction @ 50m [deg]'],
+    'abs_wd_chng': hourly_plot_data['abs_wd_chng'],
+    'wind_speed_std': ds_m2_hourly['Avg Wind Speed (std dev) @ 50m [m/s]'],
+    'wind_direction_std': ds_m2_hourly['Avg Wind Direction (std dev) @ 50m [deg]'],
+    'vector_comb_change': hourly_vector_change,
+    'vector_shift_event': hourly_vector_event,
+    'wind_kde_density': hourly_plot_data['wind_kde'],
+    'std_kde_density': hourly_plot_data['std_kde']
+}, index=ds_m2_hourly.index)
 
-# we can create an output .csv file containg the UTC time, the wind speed, direction, their stds, and the joint variability score.
-#also with the wind and std KDE densities.
-# output_df = pd.DataFrame({
-#     'datetime_utc': ds_m2_filtered['datetime_utc'],
-#     'wind_speed': ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'],
-#     'abs_ws_chng': ds_m2_filtered['abs_ws_chng'],
-#     'wind_direction': ds_m2_filtered['Avg Wind Direction @ 50m [deg]'],
-#     'abs_wd_chng': ds_m2_filtered['abs_wd_chng'],
-#     'wind_speed_std': wind_speed_std,
-#     'wind_direction_std': wind_direction_std,
-#     'vector_comb_change': ds_m2_filtered['vector_comb_change'],
-#     'vector_shift_event': ds_m2_filtered['vector_shift_event'],
-#     'wind_kde_density': wind_kde_time,
-#     'std_kde_density': std_kde_time
-# })
+csv_name = '2026_JanNov_1hour_wind_variability.csv'
+csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), csv_name)
+output_df.to_csv(csv_path, index=False)
 
-# csv_name = '2026_JanNov_1min_wind_variability.csv'
-# csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), csv_name)
-# output_df.to_csv(csv_path, index=False)
-
-# print(f'Wind variability data saved to {csv_path}')
+print(f'Wind variability data saved to {csv_path}')
