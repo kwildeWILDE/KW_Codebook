@@ -414,12 +414,24 @@ plt.show()
 ##########################################
 # To double check if the combine column values make sense, 
 # we can make a time sereis plot of the wind speed, direction, and the combined wind change
+# with the 1-hour data 
 #in UTC 
 import matplotlib.pyplot as plt
 
 datetime_utc = ds_m2_filtered['datetime_utc'].to_numpy()
-gap_indices = np.flatnonzero(np.diff(datetime_utc) > np.timedelta64(1, 'm')) + 1
-plot_datetime = np.insert(datetime_utc, gap_indices, datetime_utc[gap_indices])
+hourly_datetime_utc = ds_m2_hourly.index.to_numpy()
+hourly_gap_indices = np.flatnonzero(np.diff(hourly_datetime_utc) > np.timedelta64(1, 'h')) + 1
+hourly_plot_datetime = np.insert(hourly_datetime_utc, hourly_gap_indices, hourly_datetime_utc[hourly_gap_indices])
+
+# Average the same valid minutes used to construct the complete hourly dataset.
+hourly_valid_minutes = np.isfinite(ds_m2_filtered[hourly_columns].to_numpy(dtype=float, na_value=np.nan)).all(axis=1)
+hourly_plot_data = pd.DataFrame({
+    'datetime_utc': ds_m2_filtered['datetime_utc'],
+    'wind_kde': wind_kde_time,
+    'std_kde': std_kde_time,
+    'vector_change': vector_comb_change,
+}).loc[hourly_valid_minutes].set_index('datetime_utc').resample('1h').mean().reindex(ds_m2_hourly.index)
+hourly_vector_threshold = hourly_plot_data['vector_change'].mean() + 2 * hourly_plot_data['vector_change'].std()
 
 fig = plt.figure(figsize=(15, 16), constrained_layout=True)
 grid = fig.add_gridspec(8, 2, height_ratios=[1] * 7 + [0.12])
@@ -432,33 +444,31 @@ cax_std = fig.add_subplot(grid[7, 1])
 for ax in (ax1, ax2, ax3, ax4, ax5, ax6):
     ax.tick_params(labelbottom=False)
 
-ax1.plot(plot_datetime, np.insert(ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'].to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='blue')
+ax1.plot(hourly_plot_datetime, np.insert(ds_m2_hourly['Avg Wind Speed @ 50m [m/s]'].to_numpy(dtype=float, na_value=np.nan), hourly_gap_indices, np.nan), color='blue')
 ax1.set_ylabel('Speed\n(m/s)', fontsize=9)
-ax1.set_title('Wind conditions at 50 m', fontsize=11)
+ax1.set_title('Hourly mean wind conditions at 50 m (Jan-Nov 2026)', fontsize=11)
 ax1.grid(True, alpha=0.3)
 
-ax2.plot(plot_datetime, np.insert(ds_m2_filtered['Avg Wind Direction @ 50m [deg]'].to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='red')
+ax2.plot(hourly_plot_datetime, np.insert(ds_m2_hourly['Avg Wind Direction @ 50m [deg]'].to_numpy(dtype=float, na_value=np.nan), hourly_gap_indices, np.nan), color='red')
 ax2.set_ylabel('Direction\n(deg)', fontsize=9)
 ax2.grid(True, alpha=0.3)
 
-ax3.plot(plot_datetime, np.insert(wind_speed_std.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='blue', label='Speed std dev')
-ax3.plot(plot_datetime, np.insert(wind_speed_threshold.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='2 x 60-min mean')
+ax3.plot(hourly_plot_datetime, np.insert(ds_m2_hourly['Avg Wind Speed (std dev) @ 50m [m/s]'].to_numpy(dtype=float, na_value=np.nan), hourly_gap_indices, np.nan), color='blue', label='Mean speed std dev')
 ax3.set_ylabel('Speed std\n(m/s)', fontsize=9)
 ax3.legend(fontsize=8)
 ax3.grid(True, alpha=0.3)
 
-ax4.plot(plot_datetime, np.insert(wind_direction_std.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='red', label='Direction std dev')
-ax4.plot(plot_datetime, np.insert(wind_direction_threshold.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='2 x 60-min mean')
+ax4.plot(hourly_plot_datetime, np.insert(ds_m2_hourly['Avg Wind Direction (std dev) @ 50m [deg]'].to_numpy(dtype=float, na_value=np.nan), hourly_gap_indices, np.nan), color='red', label='Mean direction std dev')
 ax4.set_ylabel('Direction std\n(deg)', fontsize=9)
 ax4.legend(fontsize=8)
 ax4.grid(True, alpha=0.3)
 
-# Color each consecutive-minute segment by its mean density.
-def plot_kde_timeline(ax, values, ylabel, cax, colorbar_label, timestamps, scale_values):
+# Color each consecutive segment by its mean density.
+def plot_kde_timeline(ax, values, ylabel, cax, colorbar_label, timestamps, scale_values, interval=np.timedelta64(1, 'm')):
     values = values.to_numpy(dtype=float, na_value=np.nan)
     dates = mdates.date2num(timestamps)
     points = np.column_stack((dates, values))
-    consecutive = np.diff(timestamps) == np.timedelta64(1, 'm')
+    consecutive = np.diff(timestamps) == interval
     valid_segments = np.isfinite(values[:-1]) & np.isfinite(values[1:]) & consecutive
     if not valid_segments.any():
         raise ValueError(f"No consecutive finite observations available for {ylabel}.")
@@ -476,19 +486,20 @@ def plot_kde_timeline(ax, values, ylabel, cax, colorbar_label, timestamps, scale
     ax.grid(True, alpha=0.3)
 
 
-plot_kde_timeline(ax5, wind_kde_time, 'Wind KDE', cax_wind, 'Wind KDE density [1 / ((m/s) * deg)]', datetime_utc, wind_kde_time)
-plot_kde_timeline(ax6, std_kde_time, 'Std KDE', cax_std, 'Std KDE density [1 / ((m/s) * deg)]', datetime_utc, std_kde_time)
+plot_kde_timeline(ax5, hourly_plot_data['wind_kde'], 'Mean wind\nKDE', cax_wind, 'Mean minute wind KDE density [1 / ((m/s) * deg)]', hourly_datetime_utc, hourly_plot_data['wind_kde'], interval=np.timedelta64(1, 'h'))
+plot_kde_timeline(ax6, hourly_plot_data['std_kde'], 'Mean std\nKDE', cax_std, 'Mean minute std KDE density [1 / ((m/s) * deg)]', hourly_datetime_utc, hourly_plot_data['std_kde'], interval=np.timedelta64(1, 'h'))
 
-ax7.plot(plot_datetime, np.insert(vector_comb_change.to_numpy(dtype=float, na_value=np.nan), gap_indices, np.nan), color='purple', linewidth=0.8, label='Vector step')
-ax7.axhline(vector_chang_thres, color='black', linestyle='--', label=f'Mean + 2 std: {vector_chang_thres:.2f} m/s')
+ax7.plot(hourly_plot_datetime, np.insert(hourly_plot_data['vector_change'].to_numpy(dtype=float, na_value=np.nan), hourly_gap_indices, np.nan), color='purple', linewidth=0.8, label='Mean minute vector step')
+ax7.axhline(hourly_vector_threshold, color='black', linestyle='--', label=f'Hourly mean + 2 std: {hourly_vector_threshold:.2f} m/s')
 ax7.set_xlabel('Datetime (UTC)')
-ax7.set_ylabel('Vector step\n(m/s)', fontsize=9)
+ax7.set_ylabel('Mean vector\nstep (m/s)', fontsize=9)
 ax7.legend(fontsize=8)
 ax7.grid(True, alpha=0.3)
 
 plt.show()
 ##############################################################################
 # Plot the same variables from 00:00 through 23:00 UTC on May 7, 2026.
+# with the 1-min data
 
 may7_start = pd.Timestamp('2026-05-07 00:00:00')
 may7_end = pd.Timestamp('2026-05-07 23:00:00')
@@ -512,7 +523,7 @@ for ax in (may7_ax1, may7_ax2, may7_ax3, may7_ax4, may7_ax5, may7_ax6):
 
 may7_ax1.plot(may7_plot_datetime, np.insert(ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'].to_numpy(dtype=float, na_value=np.nan)[may7_mask], may7_gap_indices, np.nan), color='blue')
 may7_ax1.set_ylabel('Speed\n(m/s)', fontsize=9)
-may7_ax1.set_title('Wind conditions at 50 m (May 7, 2026 UTC)', fontsize=11)
+may7_ax1.set_title('1-min wind conditions at 50 m (May 7, 2026 UTC)', fontsize=11)
 may7_ax1.grid(True, alpha=0.3)
 
 may7_ax2.plot(may7_plot_datetime, np.insert(ds_m2_filtered['Avg Wind Direction @ 50m [deg]'].to_numpy(dtype=float, na_value=np.nan)[may7_mask], may7_gap_indices, np.nan), color='red')
@@ -520,13 +531,11 @@ may7_ax2.set_ylabel('Direction\n(deg)', fontsize=9)
 may7_ax2.grid(True, alpha=0.3)
 
 may7_ax3.plot(may7_plot_datetime, np.insert(wind_speed_std.to_numpy(dtype=float, na_value=np.nan)[may7_mask], may7_gap_indices, np.nan), color='blue', label='Speed std dev')
-may7_ax3.plot(may7_plot_datetime, np.insert(wind_speed_threshold.to_numpy(dtype=float, na_value=np.nan)[may7_mask], may7_gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='2 x 60-min mean')
 may7_ax3.set_ylabel('Speed std\n(m/s)', fontsize=9)
 may7_ax3.legend(fontsize=8)
 may7_ax3.grid(True, alpha=0.3)
 
 may7_ax4.plot(may7_plot_datetime, np.insert(wind_direction_std.to_numpy(dtype=float, na_value=np.nan)[may7_mask], may7_gap_indices, np.nan), color='red', label='Direction std dev')
-may7_ax4.plot(may7_plot_datetime, np.insert(wind_direction_threshold.to_numpy(dtype=float, na_value=np.nan)[may7_mask], may7_gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='2 x 60-min mean')
 may7_ax4.set_ylabel('Direction std\n(deg)', fontsize=9)
 may7_ax4.legend(fontsize=8)
 may7_ax4.grid(True, alpha=0.3)
@@ -568,7 +577,7 @@ for ax in (july23_ax1, july23_ax2, july23_ax3, july23_ax4, july23_ax5, july23_ax
 
 july23_ax1.plot(july23_plot_datetime, np.insert(ds_m2_filtered['Avg Wind Speed @ 50m [m/s]'].to_numpy(dtype=float, na_value=np.nan)[july23_mask], july23_gap_indices, np.nan), color='blue')
 july23_ax1.set_ylabel('Speed\n(m/s)', fontsize=9)
-july23_ax1.set_title('Wind conditions at 50 m (July 23–29, 2026 UTC)', fontsize=11)
+july23_ax1.set_title('1-min wind conditions at 50 m (July 23–29, 2026 UTC)', fontsize=11)
 july23_ax1.grid(True, alpha=0.3)
 
 july23_ax2.plot(july23_plot_datetime, np.insert(ds_m2_filtered['Avg Wind Direction @ 50m [deg]'].to_numpy(dtype=float, na_value=np.nan)[july23_mask], july23_gap_indices, np.nan), color='red')
@@ -576,13 +585,11 @@ july23_ax2.set_ylabel('Direction\n(deg)', fontsize=9)
 july23_ax2.grid(True, alpha=0.3)
 
 july23_ax3.plot(july23_plot_datetime, np.insert(wind_speed_std.to_numpy(dtype=float, na_value=np.nan)[july23_mask], july23_gap_indices, np.nan), color='blue', label='Speed std dev')
-july23_ax3.plot(july23_plot_datetime, np.insert(wind_speed_threshold.to_numpy(dtype=float, na_value=np.nan)[july23_mask], july23_gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='2 x 60-min mean')
 july23_ax3.set_ylabel('Speed std\n(m/s)', fontsize=9)
 july23_ax3.legend(fontsize=8)
 july23_ax3.grid(True, alpha=0.3)
 
 july23_ax4.plot(july23_plot_datetime, np.insert(wind_direction_std.to_numpy(dtype=float, na_value=np.nan)[july23_mask], july23_gap_indices, np.nan), color='red', label='Direction std dev')
-july23_ax4.plot(july23_plot_datetime, np.insert(wind_direction_threshold.to_numpy(dtype=float, na_value=np.nan)[july23_mask], july23_gap_indices, np.nan), color='black', alpha=0.5, linestyle='--', label='2 x 60-min mean')
 july23_ax4.set_ylabel('Direction std\n(deg)', fontsize=9)
 july23_ax4.legend(fontsize=8)
 july23_ax4.grid(True, alpha=0.3)
