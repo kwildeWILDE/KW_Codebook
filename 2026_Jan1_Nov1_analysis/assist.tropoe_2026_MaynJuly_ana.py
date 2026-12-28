@@ -90,20 +90,32 @@ temp_500m = temp_good.isel(height=np.where(height_m <= 500)[0])
 height_2km = height_m[height_m <= 2000]
 temp_2km = temp_good.isel(height=np.where(height_m <= 2000)[0])
 
-plt.figure(figsize=(12, 6))
-plt.subplot(2, 1, 1)
-plt.pcolormesh(ds_selected_utc["time"].values, height_500m, temp_500m.values.T, shading="auto", cmap="coolwarm")
-plt.colorbar(label="Temperature (°C)")
-plt.xlabel("Time (UTC)")
-plt.ylabel("Height (m)")
-plt.title("Temperature on May 7, 2026")
-plt.subplot(2, 1, 2)
-plt.pcolormesh(ds_selected_utc["time"].values, height_2km, temp_2km.values.T, shading="auto", cmap="coolwarm")
-plt.colorbar(label="Temperature (°C)")
-plt.xlabel("Time (UTC)")
-plt.ylabel("Height (m)")
-plt.title("Temperature on May 7, 2026 (up to 2 km)")
+mixing_ratio = ds_selected_utc["waterVapor"]
+mixing_ratio_500m = mixing_ratio.isel(height=np.where(height_m <= 500)[0])
+mixing_ratio_2km = mixing_ratio.isel(height=np.where(height_m <= 2000)[0])
+
+fig, (ax1,ax2,ax3,ax4) = plt.subplots(4, 1, figsize=(12, 10), sharex=True)
+
+mesh1 = ax1.contourf(time_mst, height_500m, temp_500m.values.T, levels=20, cmap="coolwarm")
+fig.colorbar(mesh1, ax=ax1, label="Temperature (°C)")
+ax1.set_ylabel("Height (m)")
+ax1.set_title("Temperature from assist.tropoe on May 7, 2026 (up to 500 m)")
+mesh2 = ax2.contourf(time_mst, height_2km, temp_2km.values.T, levels=20, cmap="coolwarm")
+fig.colorbar(mesh2, ax=ax2, label="Temperature (°C)")
+ax2.set_ylabel("Height (m)")
+ax2.set_title("Temperature from assist.tropoe on May 7, 2026 (up to 2 km)")
+mesh3 = ax3.contourf(time_mst, height_500m, mixing_ratio_500m.values.T, levels=20, cmap="viridis")
+fig.colorbar(mesh3, ax=ax3, label="Mixing Ratio (g/kg)")
+ax3.set_ylabel("Height (m)")
+ax3.set_title("Mixing Ratio from assist.tropoe on May 7, 2026 (up to 500 m)")
+mesh4 = ax4.contourf(time_mst, height_2km, mixing_ratio_2km.values.T, levels=20, cmap="viridis")
+fig.colorbar(mesh4, ax=ax4, label="Mixing Ratio (g/kg)")
+ax4.set_xlabel("Time (MST)")
+ax4.set_ylabel("Height (m)")
+ax4.set_title("Mixing Ratio from assist.tropoe on May 7, 2026 (up to 2 km)")
+
+
 plt.tight_layout()
 plt.show()
+###############################################################################
 
-# adjust and tweak later.
