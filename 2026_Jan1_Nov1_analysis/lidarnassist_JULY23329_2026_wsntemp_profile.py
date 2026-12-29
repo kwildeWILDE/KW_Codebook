@@ -266,3 +266,74 @@ fig.tight_layout(rect=[0.03, 0.03, 1, 0.94])
 plt.show()
 
 ##########################################################
+# Do the same for the combined wind speed and temperature (from the assist dataset) 
+#profiled for the selected May 07 times.
+
+# Build one subplot per selected time, with temperature and wind on separate x axes.
+
+MAX_ALT = 1000          # m
+TOL = pd.Timedelta('30min')   # max gap allowed between requested and nearest sample
+
+def nearest_profile(ds, target):
+    t = pd.to_datetime(ds['time'].values)
+    i = np.abs(t - target).argmin()
+    if abs(t[i] - target) > TOL:
+        return None, None
+    return ds.isel(time=i), t[i]
+
+fig, axes = plt.subplots(2, 3, figsize=(15, 10), sharey=True)
+legend_entries = {}
+temp_color, z01_color, z02_color = '#E06000', '#7B6FBF', '#2E8B57'
+
+for ax, (day, ts) in zip(axes.flat, event_times):
+    target = pd.Timestamp(ts)
+    at, _ = nearest_profile(ds_ass_filtered, target)
+    w1, _ = nearest_profile(ds_z01, target)
+    w2, _ = nearest_profile(ds_z02, target)
+
+    ax.set_ylim(0, MAX_ALT)
+    ax.grid(True, linestyle='--', alpha=0.4)
+    ax.set_title(f'{day}, {target:%H:%M} UTC')
+
+    if at is not None:
+        h = at['height'].values * 1000   # km -> m
+        temperature = at['temperature'].values
+        visible = np.isfinite(temperature) & np.isfinite(h) & (h >= 0) & (h <= MAX_ALT)
+        if visible.any():
+            visible_temperature = temperature[visible]
+            ax.plot(visible_temperature, h[visible], color=temp_color, lw=2.5,
+                    label='ASSIST temp')
+            padding = max((visible_temperature.max() - visible_temperature.min()) * 0.05, 0.25)
+            ax.set_xlim(visible_temperature.min() - padding,
+                        visible_temperature.max() + padding)
+        else:
+            ax.set_xlim(0, 15)
+            ax.text(0.02, 0.98, 'No valid ASSIST temperature below 1000 m',
+                    transform=ax.transAxes, va='top', fontsize=8, color=temp_color)
+    else:
+        ax.set_xlim(0, 15)
+        ax.text(0.02, 0.98, 'No ASSIST sample within 30 min',
+                transform=ax.transAxes, va='top', fontsize=8, color=temp_color)
+    ax.set_xlabel('Temperature (C)', color=temp_color)
+    ax.tick_params(axis='x', colors=temp_color)
+
+    axw = ax.twiny()
+    if w1 is not None:
+        axw.plot(w1['WS'].values, w1['height'].values, '--', color=z01_color,
+                 lw=2.5, label='Z01 wind')
+    if w2 is not None:
+        axw.plot(w2['wind_speed'].values, w2['distance'].values, '--',
+                 color=z02_color, lw=2.5, label='Z02 wind')
+    axw.set_xlabel('Wind Speed (m/s)', color=z01_color)
+    axw.tick_params(axis='x', colors=z01_color)
+
+    for axis in (ax, axw):
+        for handle, label in zip(*axis.get_legend_handles_labels()):
+            legend_entries.setdefault(label, handle)
+
+axes[0, 0].set_ylabel('Altitude (m)')
+fig.legend(legend_entries.values(), legend_entries.keys(),
+           loc='lower center', ncols=3, bbox_to_anchor=(0.5, 0.01))
+fig.suptitle('Temperature and Wind Profiles - July 23-29, 2026', fontsize=14)
+fig.tight_layout(rect=[0.03, 0.07, 1, 0.94])
+plt.show()
