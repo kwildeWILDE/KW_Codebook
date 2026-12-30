@@ -195,9 +195,13 @@ def update(frame):
     ax.legend()
 
 ani = animation.FuncAnimation(fig, update, frames=len(animation_points), interval=500, repeat=False)
-ani.save('kernel_orientation.gif', writer='pillow', fps=2)
-print("Saved kernel_orientation.gif")
+save_path = 'C:/Users/kwilde/Documents/GitHub/KW_Codebook/2026_Jan1_Nov1_analysis/kernel_orientation.gif'
+ani.save(save_path, writer='pillow', fps=2)
+print(f"Saved kernel_orientation.gif at {save_path}")
 plt.show()
+
+#save the individual kernel gif as an animated gif 
+
 
 
 # Create a 2D KDE plot for wind speed and temperature at 50m height
