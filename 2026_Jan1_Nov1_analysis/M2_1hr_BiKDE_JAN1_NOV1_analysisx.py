@@ -694,19 +694,125 @@ plt.show()
 #########################################################
 # create a similar timeline plot for the atmospheric and KDE values but for May 7,2026 
 # from 00:00 - 23:00 UTC.
+
+#but first upload the 1-min M2 data for May 7, 2026
+
+dp_may7 = "C:/Users/kwilde/OneDrive - NLR/Documents"
+df_may7 = f'{dp_may7}/M2_1min_MAY072026_Datapull.xlsx'
+
+#read the file 
+#read_excel is slow, so cache it as a pickle and reuse it until the Excel file changes
+cache_m2 = df_may7.replace('.xlsx', '_cache.pkl')
+if os.path.exists(cache_m2) and os.path.getmtime(cache_m2) > os.path.getmtime(df_may7):
+    ds_m2 = pd.read_pickle(cache_m2)
+else:
+    ds_m2 = pd.read_excel(df_may7)
+    ds_m2.to_pickle(cache_m2)
+
+print("Number of raw data points:", len(ds_m2))
+
+#Convert to UTC 
+#The current M2 data is in MST to UTC is +7 hours
+#establish the regular datetime index to be readable
+mst_time = pd.to_datetime(ds_m2['DATE (MM/DD/YYYY)']).astype(str) + ' ' + ds_m2['MST'].astype(str)
+
+ds_m2['datetime'] = pd.to_datetime(mst_time)
+ds_m2['datetime_utc'] = ds_m2['datetime'] + pd.Timedelta(hours=7)
+
+#Getting thedata quality mesh for the M2 dataset
+status_code = ds_m2['EFM Status Code']
+#make a mask for good quality code
+#that skips the poor quality data (EFM Status Code > 10 )
+good_quality_mask = status_code <= 10
+ds_m2 = ds_m2.loc[good_quality_mask]
+
+#read to see if the quality filtering worked correctly
+# print(ds_m2[['Avg EFM Status Code']].head())
+# Quality mesh works !!
+
+# Another filter through the dataset is for it to skip over unrealisitic values like '-99999'
+ds_m2 = ds_m2.replace(-99999, np.nan)
+
+# Remove complete runs of three or more minute readings that are flat in any variable.
+# NOTE: THE SPECIFIC HUMIDITY IS AT 2m height, while other variables are at 50m
+flat_threshold = 3  # consecutive minute readings
+flat_tolerance = 1e-6
+flat_columns = [
+    'Temperature @ 50m [deg C]',
+    'Specific Humidity [g/Kg]',
+    'Avg Wind Speed @ 50m [m/s]',
+    'Turbulence Intensity @ 50m',
+    'Richardson Number (2-50m)',
+]
+before_flat_filter = len(ds_m2)
+ordered_m2 = ds_m2.sort_values('datetime_utc')
+consecutive_hour = ordered_m2['datetime_utc'].diff().eq(pd.Timedelta(minutes=1))
+flat_mask = pd.Series(False, index=ordered_m2.index)
+for column in flat_columns:
+    same_as_previous = ordered_m2[column].diff().abs().le(flat_tolerance) & consecutive_hour
+    runs = (~same_as_previous).cumsum()
+    run_length = ordered_m2[column].groupby(runs).transform('size')
+    flat_mask |= ordered_m2[column].notna() & run_length.ge(flat_threshold)
+
+ds_m2 = ds_m2.loc[~flat_mask]
+
+print("Number of data points before flat filter:", before_flat_filter)
+print("Number of data points removed by flat filter:", before_flat_filter - len(ds_m2))
+print("Number of data points after flat filter:", len(ds_m2))
+
+# At this point, the dataset has been filtered for quality and flat runs.
+# create an dataset variable name that can be used for further analysis
+#contains the UTC datatimes all of the data quality and flat run filters applied
+ds_m2_filtered = ds_m2.copy()
+print("Filtered dataset created." , ds_m2_filtered.head())
+print("Number of data points in filtered dataset:", len(ds_m2_filtered))
+
+
 may7_start = pd.Timestamp('2026-05-07 00:00:00')
 may7_end = pd.Timestamp('2026-05-08 00:00:00')
-may7_mask = (datetime_utc >= may7_start) & (datetime_utc < may7_end)
-may7_datetime = datetime_utc[may7_mask]
-if may7_datetime.size == 0:
+may7_mask = (ds_m2_filtered['datetime_utc'] >= may7_start) & (ds_m2_filtered['datetime_utc'] < may7_end)
+may7_data = ds_m2_filtered.loc[may7_mask]
+if may7_data.empty:
     raise ValueError("No observations are available for May 7, 2026 (UTC).")
 
-may7_consecutive = np.diff(may7_datetime) == np.timedelta64(1, 'h')
+# Average the filtered minute observations in each 10-minute interval.
+may7_columns = [
+    'Avg Wind Speed @ 50m [m/s]',
+    'Temperature @ 50m [deg C]',
+    'Turbulence Intensity @ 50m',
+    'Specific Humidity [g/Kg]',
+]
+may7_resampled = may7_data.set_index('datetime_utc')[may7_columns].resample('10min').mean()
+may7_resampled = may7_resampled.reindex(pd.date_range(may7_start, may7_end, freq='10min', inclusive='left'))
+may7_datetime = may7_resampled.index.to_numpy()
+wind_speed = may7_resampled['Avg Wind Speed @ 50m [m/s]'].to_numpy()
+temperature = may7_resampled['Temperature @ 50m [deg C]'].to_numpy()
+turbulence_intensity = may7_resampled['Turbulence Intensity @ 50m'].to_numpy()
+specific_humidity = may7_resampled['Specific Humidity [g/Kg]'].to_numpy()
+
+may7_consecutive = np.diff(may7_datetime) == np.timedelta64(10, 'm')
 may7_gap_indices = np.flatnonzero(~may7_consecutive) + 1
 may7_plot_datetime = np.insert(may7_datetime, may7_gap_indices, may7_datetime[may7_gap_indices])
+
+# Evaluate the existing hourly-data KDE models at the 10-minute average pairs.
+def evaluate_may7_kde(model, first, second):
+    pairs = np.vstack((first, second))
+    valid = np.isfinite(pairs).all(axis=0)
+    values = np.full(pairs.shape[1], np.nan)
+    if valid.any():
+        values[valid] = model(pairs[:, valid])
+    return values
+
+may7_kde_ws_sh_values = evaluate_may7_kde(kde_ws_sh, wind_speed, specific_humidity)
+may7_kde_line_values = evaluate_may7_kde(kde, wind_speed, temperature)
+may7_kde_ti_values = evaluate_may7_kde(kde_ti, wind_speed, turbulence_intensity)
+may7_kde_ts_values = evaluate_may7_kde(kde_ts, temperature, specific_humidity)
+
+#plotting the May 7 values and KDE values in 10-min intervals
 may7_fig, may7_axes = plt.subplots(8, 1, figsize=(14, 16), sharex=True, constrained_layout=True)
 may7_fig.suptitle('Time Series and Bivariate KDE Values (May 7, 2026 UTC)',
                   fontsize=12, fontweight='bold')
+
 for ax, values, ylabel, label, color in zip(
     may7_axes[:4],
     (wind_speed, temperature, turbulence_intensity, specific_humidity),
@@ -715,21 +821,21 @@ for ax, values, ylabel, label, color in zip(
      'Specific Humidity at 2m'),
     ('blue', 'red', 'purple', 'green'),
 ):
-    ax.plot(may7_plot_datetime, np.insert(values[may7_mask], may7_gap_indices, np.nan),
+    ax.plot(may7_plot_datetime, np.insert(values, may7_gap_indices, np.nan),
             color=color, label=label, linewidth=1)
     ax.set_ylabel(ylabel, fontsize=10)
     ax.legend(loc='upper left')
 
 for ax, values, ylabel in zip(
     may7_axes[4:],
-    (kde_ws_sh_values, kde_line_values, kde_ti_values, kde_ts_values),
+    (may7_kde_ws_sh_values, may7_kde_line_values, may7_kde_ti_values, may7_kde_ts_values),
     ('WS + SH KDE', 'WS + T KDE', 'WS + TI KDE', 'T + SH KDE'),
 ):
-    may7_values = values[may7_mask]
+    may7_values = values
     ax.plot(may7_plot_datetime, np.insert(may7_values, may7_gap_indices, np.nan), linewidth=1)
     if np.isfinite(may7_values).any():
         plot_kde_timeline(ax, may7_values, ylabel, 'KDE', may7_datetime,
-                          may7_consecutive, values)
+                          may7_consecutive, may7_values)
     else:
         print(f"No finite {ylabel} values are available for May 7, 2026 (UTC).")
         ax.set_ylabel(ylabel, fontsize=10)
@@ -739,63 +845,63 @@ may7_axes[-1].xaxis.set_major_formatter(mdates.DateFormatter('%H:%M', tz=mdates.
 may7_axes[-1].xaxis.set_major_locator(mdates.HourLocator(byhour=range(0, 24, 2), tz=mdates.UTC))
 for ax in may7_axes:
     ax.grid(True, alpha=0.3)
-    ax.set_xlim(may7_start, may7_end - pd.Timedelta(hours=1))
+    ax.set_xlim(may7_start, may7_end)
 
 may7_cbar = may7_fig.colorbar(sm, ax=may7_axes, orientation='horizontal', pad=0.06, fraction=0.04)
 may7_cbar.set_label('KDE normalized within each series (0=Low, 1=High)', fontsize=10)
 plt.show()
 #########################################################
 # do the same for July 23 - 29, 2026 (UTC).
-july23_start = pd.Timestamp('2026-07-23 00:00:00')
-july30_start = pd.Timestamp('2026-07-30 00:00:00')
-july23_mask = (datetime_utc >= july23_start) & (datetime_utc < july30_start)
-july23_datetime = datetime_utc[july23_mask]
-if july23_datetime.size == 0:
-    raise ValueError("No observations are available for July 23-29, 2026 (UTC).")
+# july23_start = pd.Timestamp('2026-07-23 00:00:00')
+# july30_start = pd.Timestamp('2026-07-30 00:00:00')
+# july23_mask = (datetime_utc >= july23_start) & (datetime_utc < july30_start)
+# july23_datetime = datetime_utc[july23_mask]
+# if july23_datetime.size == 0:
+#     raise ValueError("No observations are available for July 23-29, 2026 (UTC).")
 
-july23_consecutive = np.diff(july23_datetime) == np.timedelta64(1, 'h')
-july23_gap_indices = np.flatnonzero(~july23_consecutive) + 1
-july23_plot_datetime = np.insert(july23_datetime, july23_gap_indices, july23_datetime[july23_gap_indices])
-july23_fig, july23_axes = plt.subplots(8, 1, figsize=(14, 16), sharex=True, constrained_layout=True)
-july23_fig.suptitle('Time Series and Bivariate KDE Values (July 23-29, 2026 UTC)',
-                  fontsize=12, fontweight='bold')
-for ax, values, ylabel, label, color in zip(
-    july23_axes[:4],
-    (wind_speed, temperature, turbulence_intensity, specific_humidity),
-    ('WS (m/s)', 'T (°C)', 'TI', 'SH (g/Kg)'),
-    ('Wind Speed at 50m', 'Temperature at 50m', 'Turbulence Intensity at 50m',
-     'Specific Humidity at 2m'),
-    ('blue', 'red', 'purple', 'green'),
-):
-    ax.plot(july23_plot_datetime, np.insert(values[july23_mask], july23_gap_indices, np.nan),
-            color=color, label=label, linewidth=1)
-    ax.set_ylabel(ylabel, fontsize=10)
-    ax.legend(loc='upper left')
+# july23_consecutive = np.diff(july23_datetime) == np.timedelta64(1, 'h')
+# july23_gap_indices = np.flatnonzero(~july23_consecutive) + 1
+# july23_plot_datetime = np.insert(july23_datetime, july23_gap_indices, july23_datetime[july23_gap_indices])
+# july23_fig, july23_axes = plt.subplots(8, 1, figsize=(14, 16), sharex=True, constrained_layout=True)
+# july23_fig.suptitle('Time Series and Bivariate KDE Values (July 23-29, 2026 UTC)',
+#                   fontsize=12, fontweight='bold')
+# for ax, values, ylabel, label, color in zip(
+#     july23_axes[:4],
+#     (wind_speed, temperature, turbulence_intensity, specific_humidity),
+#     ('WS (m/s)', 'T (°C)', 'TI', 'SH (g/Kg)'),
+#     ('Wind Speed at 50m', 'Temperature at 50m', 'Turbulence Intensity at 50m',
+#      'Specific Humidity at 2m'),
+#     ('blue', 'red', 'purple', 'green'),
+# ):
+#     ax.plot(july23_plot_datetime, np.insert(values[july23_mask], july23_gap_indices, np.nan),
+#             color=color, label=label, linewidth=1)
+#     ax.set_ylabel(ylabel, fontsize=10)
+#     ax.legend(loc='upper left')
 
-for ax, values, ylabel in zip(
-    july23_axes[4:],
-    (kde_ws_sh_values, kde_line_values, kde_ti_values, kde_ts_values),
-    ('WS + SH KDE', 'WS + T KDE', 'WS + TI KDE', 'T + SH KDE'),
-):
-    july23_values = values[july23_mask]
-    ax.plot(july23_plot_datetime, np.insert(july23_values, july23_gap_indices, np.nan), linewidth=1)
-    if np.isfinite(july23_values).any():
-        plot_kde_timeline(ax, july23_values, ylabel, 'KDE', july23_datetime,
-                          july23_consecutive, values)
-    else:
-        print(f"No finite {ylabel} values are available for July 23-29, 2026 (UTC).")
-        ax.set_ylabel(ylabel, fontsize=10)
+# for ax, values, ylabel in zip(
+#     july23_axes[4:],
+#     (kde_ws_sh_values, kde_line_values, kde_ti_values, kde_ts_values),
+#     ('WS + SH KDE', 'WS + T KDE', 'WS + TI KDE', 'T + SH KDE'),
+# ):
+#     july23_values = values[july23_mask]
+#     ax.plot(july23_plot_datetime, np.insert(july23_values, july23_gap_indices, np.nan), linewidth=1)
+#     if np.isfinite(july23_values).any():
+#         plot_kde_timeline(ax, july23_values, ylabel, 'KDE', july23_datetime,
+#                           july23_consecutive, values)
+#     else:
+#         print(f"No finite {ylabel} values are available for July 23-29, 2026 (UTC).")
+#         ax.set_ylabel(ylabel, fontsize=10)
 
-july23_axes[-1].set_xlabel('Hour (UTC)', fontsize=10, rotation=0)
-july23_axes[-1].xaxis.set_major_formatter(mdates.DateFormatter('%H:%M', tz=mdates.UTC))
-july23_axes[-1].xaxis.set_major_locator(mdates.HourLocator(byhour=range(0, 24, 6), tz=mdates.UTC))
-for ax in july23_axes:
-    ax.grid(True, alpha=0.3)
-    ax.set_xlim(july23_start, july30_start - pd.Timedelta(hours=1))
+# july23_axes[-1].set_xlabel('Hour (UTC)', fontsize=10, rotation=0)
+# july23_axes[-1].xaxis.set_major_formatter(mdates.DateFormatter('%H:%M', tz=mdates.UTC))
+# july23_axes[-1].xaxis.set_major_locator(mdates.HourLocator(byhour=range(0, 24, 6), tz=mdates.UTC))
+# for ax in july23_axes:
+#     ax.grid(True, alpha=0.3)
+#     ax.set_xlim(july23_start, july30_start - pd.Timedelta(hours=1))
 
-july23_cbar = july23_fig.colorbar(sm, ax=july23_axes, orientation='horizontal', pad=0.06, fraction=0.04)
-july23_cbar.set_label('KDE normalized within each series (0=Low, 1=High)', fontsize=10)
-plt.show()
+# july23_cbar = july23_fig.colorbar(sm, ax=july23_axes, orientation='horizontal', pad=0.06, fraction=0.04)
+# july23_cbar.set_label('KDE normalized within each series (0=Low, 1=High)', fontsize=10)
+# plt.show()
 #########################################################
 #########################################################
 # # Export the filtered observations and their KDE values for Jan 1 through Nov 1 (UTC).
