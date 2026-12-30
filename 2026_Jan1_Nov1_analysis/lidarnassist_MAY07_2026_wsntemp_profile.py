@@ -202,21 +202,18 @@ print('##' * 40)
 # make the hegith of the wind speed profile plot up to 500 m
 MAX_ALT = 500          # m
 
-# The dual-Doppler data is an x/y grid (m east/north of its origin), so
-# take the vertical column closest to the S40 site (coordinates from ASSIST).
-s40_lat, s40_lon = float(ds_ass['lat']), float(ds_ass['lon'])
-origin_lat = float(ds_ddop.attrs['origin_lat'])
-origin_lon = float(ds_ddop.attrs['origin_lon'])
-s40_x = (s40_lon - origin_lon) * 111320 * np.cos(np.radians(origin_lat))
-s40_y = (s40_lat - origin_lat) * 111320
-ddop_s40 = ds_ddop['WS'].sel(x=s40_x, y=s40_y, method='nearest')
+# Filter individual grid cells before averaging the horizontal wind speed.
+MAX_SIGMA_WS = 1.0  # Requested 1 m/s threshold; source metadata omits units.
+ddop_mean = ds_ddop['WS'].where(
+    (ds_ddop['sigma_WS'] >= 0) & (ds_ddop['sigma_WS'] <= MAX_SIGMA_WS)
+).mean(dim=('x', 'y'), skipna=True)
 
 # ASSIST is not included: it measures temperature and humidity, not wind.
 # (label, wind speed, height dimension), all heights in meters
 wind_profiles = [
     ('Lidar Z01', ds_z01['WS'], 'height'),
     ('Lidar Z02', ds_z02['wind_speed'].where(ds_z02['qc_wind_speed'] == 0), 'distance'),
-    ('Dual-Doppler at S40', ddop_s40, 'z'),
+    ('Dual-Doppler horizontal mean', ddop_mean, 'z'),
 ]
 
 # Don't substitute a profile from much earlier or later if there is a data gap
@@ -265,77 +262,77 @@ for day, times in event_days.items():
 #set the use the temperature from the ASSIST dataset to have the range of 0 to 15 C 
 #for a more consistent comparison with the wind profiles
 
-MAX_ALT = 1000          # m
-TOL = pd.Timedelta('30min')   # max gap allowed between requested and nearest sample
-TEMP_LIMITS = (0, 15)  # deg C, shared by every subplot
+# MAX_ALT = 1000          # m
+# TOL = pd.Timedelta('30min')   # max gap allowed between requested and nearest sample
+# TEMP_LIMITS = (0, 15)  # deg C, shared by every subplot
 
-event_groups = {
-    'May 7, 2026':    [f'2026-05-07 {h}:00' for h in ('08', '09', '13', '15')],
-}
+# event_groups = {
+#     'May 7, 2026':    [f'2026-05-07 {h}:00' for h in ('08', '09', '13', '15')],
+# }
 
-def nearest_profile(ds, target):
-    t = pd.to_datetime(ds['time'].values)
-    i = np.abs(t - target).argmin()
-    if abs(t[i] - target) > TOL:
-        return None, None
-    return ds.isel(time=i), t[i]
+# def nearest_profile(ds, target):
+#     t = pd.to_datetime(ds['time'].values)
+#     i = np.abs(t - target).argmin()
+#     if abs(t[i] - target) > TOL:
+#         return None, None
+#     return ds.isel(time=i), t[i]
 
-def plot_event_group(title, times):
-    n = len(times)
-    # One row with a shared altitude axis; constrained layout keeps labels from overlapping
-    fig, axes = plt.subplots(1, n, figsize=(3.8 * n, 7), squeeze=False,
-                             sharey=True, layout='constrained')
-    legend_entries = {}
-    temp_color, z01_color, z02_color = '#E06000', '#7B6FBF', '#2E8B57'
+# def plot_event_group(title, times):
+#     n = len(times)
+#     # One row with a shared altitude axis; constrained layout keeps labels from overlapping
+#     fig, axes = plt.subplots(1, n, figsize=(3.8 * n, 7), squeeze=False,
+#                              sharey=True, layout='constrained')
+#     legend_entries = {}
+#     temp_color, z01_color, z02_color = '#E06000', '#7B6FBF', '#2E8B57'
 
-    for ax, ts in zip(axes.flat, times):
-        target = pd.Timestamp(ts)
-        at, at_t = nearest_profile(ds_ass_filtered, target)
-        w1, w1_t = nearest_profile(ds_z01, target)
-        w2, w2_t = nearest_profile(ds_z02, target)
+#     for ax, ts in zip(axes.flat, times):
+#         target = pd.Timestamp(ts)
+#         at, at_t = nearest_profile(ds_ass_filtered, target)
+#         w1, w1_t = nearest_profile(ds_z01, target)
+#         w2, w2_t = nearest_profile(ds_z02, target)
 
-        ax.set_ylim(0, MAX_ALT)
-        ax.set_xlim(*TEMP_LIMITS)
-        ax.grid(True, linestyle='--', alpha=0.4)
-        ax.set_title(f'{target:%H:%M} UTC')
+#         ax.set_ylim(0, MAX_ALT)
+#         ax.set_xlim(*TEMP_LIMITS)
+#         ax.grid(True, linestyle='--', alpha=0.4)
+#         ax.set_title(f'{target:%H:%M} UTC')
 
-        temp_message = None
-        if at is not None:
-            h = at['height'].values * 1000   # km -> m
-            temperature = at['temperature'].values
-            visible = np.isfinite(temperature) & np.isfinite(h) & (h >= 0) & (h <= MAX_ALT)
-            if visible.any():
-                ax.plot(temperature, h, color=temp_color, lw=2.5, label='ASSIST temp')
-                if np.any((temperature[visible] < TEMP_LIMITS[0]) | (temperature[visible] > TEMP_LIMITS[1])):
-                    temp_message = 'Temperature extends outside axis limits'
-            else:
-                temp_message = 'No valid ASSIST temperature below 1000 m'
-        else:
-            temp_message = 'No ASSIST sample within 30 min'
-        if temp_message:
-            ax.text(0.02, 0.98, temp_message, transform=ax.transAxes,
-                    va='top', fontsize=8, color=temp_color)
-        ax.set_xlabel('Temperature (C)', color=temp_color)
-        ax.tick_params(axis='x', colors=temp_color)
+#         temp_message = None
+#         if at is not None:
+#             h = at['height'].values * 1000   # km -> m
+#             temperature = at['temperature'].values
+#             visible = np.isfinite(temperature) & np.isfinite(h) & (h >= 0) & (h <= MAX_ALT)
+#             if visible.any():
+#                 ax.plot(temperature, h, color=temp_color, lw=2.5, label='ASSIST temp')
+#                 if np.any((temperature[visible] < TEMP_LIMITS[0]) | (temperature[visible] > TEMP_LIMITS[1])):
+#                     temp_message = 'Temperature extends outside axis limits'
+#             else:
+#                 temp_message = 'No valid ASSIST temperature below 1000 m'
+#         else:
+#             temp_message = 'No ASSIST sample within 30 min'
+#         if temp_message:
+#             ax.text(0.02, 0.98, temp_message, transform=ax.transAxes,
+#                     va='top', fontsize=8, color=temp_color)
+#         ax.set_xlabel('Temperature (C)', color=temp_color)
+#         ax.tick_params(axis='x', colors=temp_color)
 
-        axw = ax.twiny()
-        if w1 is not None:
-            axw.plot(w1['WS'].values, w1['height'].values, '--', color=z01_color, lw=2.5, label='Z01 wind')
-        if w2 is not None:
-            axw.plot(w2['wind_speed'].values, w2['distance'].values, '--', color=z02_color, lw=2.5, label='Z02 wind')
-        axw.set_xlabel('Wind Speed (m/s)', color=z01_color)
-        axw.tick_params(axis='x', colors=z01_color)
+#         axw = ax.twiny()
+#         if w1 is not None:
+#             axw.plot(w1['WS'].values, w1['height'].values, '--', color=z01_color, lw=2.5, label='Z01 wind')
+#         if w2 is not None:
+#             axw.plot(w2['wind_speed'].values, w2['distance'].values, '--', color=z02_color, lw=2.5, label='Z02 wind')
+#         axw.set_xlabel('Wind Speed (m/s)', color=z01_color)
+#         axw.tick_params(axis='x', colors=z01_color)
 
-        for axis in (ax, axw):
-            for handle, label in zip(*axis.get_legend_handles_labels()):
-                legend_entries.setdefault(label, handle)
+#         for axis in (ax, axw):
+#             for handle, label in zip(*axis.get_legend_handles_labels()):
+#                 legend_entries.setdefault(label, handle)
 
-    axes[0, 0].set_ylabel('Altitude (m)')
-    # A single legend below the panels, so it never covers the profiles
-    fig.legend(legend_entries.values(), legend_entries.keys(),
-               loc='outside lower center', ncols=3)
-    fig.suptitle(f'Temperature and Wind Profiles - {title}', fontsize=14)
+#     axes[0, 0].set_ylabel('Altitude (m)')
+#     # A single legend below the panels, so it never covers the profiles
+#     fig.legend(legend_entries.values(), legend_entries.keys(),
+#                loc='outside lower center', ncols=3)
+#     fig.suptitle(f'Temperature and Wind Profiles - {title}', fontsize=14)
 
-for title, times in event_groups.items():
-    plot_event_group(title, times)
-plt.show()
+# for title, times in event_groups.items():
+#     plot_event_group(title, times)
+# plt.show()
