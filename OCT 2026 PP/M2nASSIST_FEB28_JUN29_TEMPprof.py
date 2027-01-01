@@ -4,6 +4,7 @@ from webbrowser import get
 
 import pandas as pd
 import numpy as np
+import matplotlib as mpl
 import matplotlib.pyplot as plt
 import xarray as xr
 import matplotlib.dates as mdates
@@ -16,6 +17,13 @@ import os
 import glob 
 import re
 #####################################################
+
+mpl.rcParams.update({
+    'font.family': 'serif',
+    'font.size': 12,
+    'mathtext.fontset': 'cm',
+    'savefig.dpi': 300,
+})
 
 #Pull the M2 data from the directory
 #Note that this data only contains the temperature varaibles (and the data quality flags)
@@ -165,7 +173,7 @@ for ax, (m2_height, m2_temp) in zip(axes[0], m2_temp_by_height.items()):
         print(f"Cannot fit M2 {m2_height}m vs ASSIST {at_height:g}m: not enough distinct matched M2 temperatures (n = {x.size}).")
     ax.set_xlabel(f'M2 Temperature at {m2_height}m [deg C]')
     ax.set_ylabel(f'ASSIST Temperature at {at_height:g}m (interpolated) [deg C]')
-    ax.set_title(f'M2 (10-min interval) {m2_height}m vs ASSIST {at_height:g}m', fontsize=10)
+    ax.set_title(f'M2 (10-min interval) {m2_height}m vs ASSIST {at_height:g}m', fontsize=12)
     ax.set_box_aspect(1)
     ax.grid(True, alpha=0.2, ls='--')
 plt.tight_layout()
@@ -212,47 +220,47 @@ at_temp_0_100m = at_temp_0_100m.where((at_temp_0_100m > -50) & (at_temp_0_100m <
 at_months = at_temp_0_100m['time'].dt.month.values
 m2_months = ds_m2_filtered['UTC_time'].dt.month
 
-# for month in months:
-#     #filter the ASSIST and M2 datasets for the current month
-#     print(f"Processing month: {month}")
-#     at_temp_0_100m_month = at_temp_0_100m.isel(time=np.where(at_months == month)[0])
-#     m2_month = ds_m2_filtered[m2_months == month]
-#     m2_temp_2m_month = m2_month.set_index('UTC_time')["Temperature @ 2m [deg C]"]
-#     m2_temp_50m_month = m2_month.set_index('UTC_time')["Temperature @ 50m [deg C]"]
-#     # print(f"ASSIST data points for month {month}: {len(at_temp_0_200m_month['time'])}")
-#     # print(f"M2 2m data points for month {month}: {len(m2_temp_2m_month['time'])}")
-#     # print(f"M2 50m data points for month {month}: {len(m2_temp_50m_month['time'])}")
-#     # print(f"M2 80m data points for month {month}: {len(m2_temp_80m_month['time'])}")
-#     #create the figure and axis
-#     fig, ax = plt.subplots(figsize=(12, 6))
+for month in months:
+    #filter the ASSIST and M2 datasets for the current month
+    print(f"Processing month: {month}")
+    at_temp_0_100m_month = at_temp_0_100m.isel(time=np.where(at_months == month)[0])
+    m2_month = ds_m2_filtered[m2_months == month]
+    m2_temp_2m_month = m2_month.set_index('UTC_time')["Temperature @ 2m [deg C]"]
+    m2_temp_50m_month = m2_month.set_index('UTC_time')["Temperature @ 50m [deg C]"]
+    # print(f"ASSIST data points for month {month}: {len(at_temp_0_200m_month['time'])}")
+    # print(f"M2 2m data points for month {month}: {len(m2_temp_2m_month['time'])}")
+    # print(f"M2 50m data points for month {month}: {len(m2_temp_50m_month['time'])}")
+    # print(f"M2 80m data points for month {month}: {len(m2_temp_80m_month['time'])}")
+    #create the figure and axis
+    fig, ax = plt.subplots(figsize=(12, 6))
 
-#     #plot the ASSIST temperature profile as a heat map
-#     #the M2 points are drawn on the same axis at their measurement heights and colored with the
-#     #same colormap and limits as the heat map, so equal colors mean equal temperatures
-#     #only keep valid M2 measurements
-#     m2_2m_valid = m2_temp_2m_month[m2_temp_2m_month > -20]
-#     m2_50m_valid = m2_temp_50m_month[m2_temp_50m_month > -20]
-#     vmin = np.nanmin([float(at_temp_0_100m_month.min()), m2_2m_valid.min(), m2_50m_valid.min()])
-#     vmax = np.nanmax([float(at_temp_0_100m_month.max()), m2_2m_valid.max(), m2_50m_valid.max()])
+    #plot the ASSIST temperature profile as a heat map
+    #the M2 points are drawn on the same axis at their measurement heights and colored with the
+    #same colormap and limits as the heat map, so equal colors mean equal temperatures
+    #only keep valid M2 measurements
+    m2_2m_valid = m2_temp_2m_month[m2_temp_2m_month > -20]
+    m2_50m_valid = m2_temp_50m_month[m2_temp_50m_month > -20]
+    vmin = np.nanmin([float(at_temp_0_100m_month.min()), m2_2m_valid.min(), m2_50m_valid.min()])
+    vmax = np.nanmax([float(at_temp_0_100m_month.max()), m2_2m_valid.max(), m2_50m_valid.max()])
 
-#     pcm = ax.pcolormesh(at_temp_0_100m_month['time'], at_temp_0_100m_month['height'] * 1000, at_temp_0_100m_month.T,
-#                         shading='auto', cmap='viridis', vmin=vmin, vmax=vmax)
-#     fig.colorbar(pcm, ax=ax, label='Temperature [deg C] (ASSIST heat map and M2 points)')
+    pcm = ax.pcolormesh(at_temp_0_100m_month['time'], at_temp_0_100m_month['height'] * 1000, at_temp_0_100m_month.T,
+                        shading='auto', cmap='viridis', vmin=vmin, vmax=vmax)
+    fig.colorbar(pcm, ax=ax, label='Temperature [deg C] (ASSIST heat map and M2 points)')
 
-#     for m2_h, m2_valid in [(2, m2_2m_valid), (50, m2_50m_valid)]:
-#         ax.scatter(m2_valid.index, np.full(len(m2_valid), m2_h), c=m2_valid.values, cmap='viridis',
-#                    vmin=vmin, vmax=vmax, s=20, edgecolors='k', linewidths=0.2, zorder=3)
-#         ax.axhline(m2_h, color='k', lw=0.4, ls=':', alpha=0.6)
-#         ax.annotate(f'M2 {m2_h}m', xy=(1.0, m2_h), xycoords=('axes fraction', 'data'),
-#                     xytext=(-4, 3), textcoords='offset points', ha='right', fontsize=8,
-#                     bbox=dict(facecolor='white', alpha=0.7, pad=1))
+    for m2_h, m2_valid in [(2, m2_2m_valid), (50, m2_50m_valid)]:
+        ax.scatter(m2_valid.index, np.full(len(m2_valid), m2_h), c=m2_valid.values, cmap='viridis',
+                   vmin=vmin, vmax=vmax, s=20, edgecolors='k', linewidths=0.2, zorder=3)
+        ax.axhline(m2_h, color='k', lw=0.4, ls=':', alpha=0.6)
+        ax.annotate(f'M2 {m2_h}m', xy=(1.0, m2_h), xycoords=('axes fraction', 'data'),
+                    xytext=(-4, 3), textcoords='offset points', ha='right', fontsize=10,
+                    bbox=dict(facecolor='white', alpha=0.7, pad=1))
 
-#     ax.set_ylim(0, 100)
-#     ax.set_xlabel('Time (UTC)')
-#     ax.set_ylabel('Height [m]')
-#     plt.title(f'ASSIST Temperature over Height with Superimposed M2 Points for month {month}, 2026')
-#     plt.tight_layout()
-#     plt.show()
+    ax.set_ylim(0, 100)
+    ax.set_xlabel('Time (UTC)')
+    ax.set_ylabel('Height [m]')
+    plt.title(f'ASSIST Temperature over Height with Superimposed M2 Points for month {month}, 2026')
+    plt.tight_layout()
+    plt.show()
 
 # Note: The 80m M2 temperature data has been poorly recored there and is therefore not included in the plots.#### 
 #Have not saved the plots with the max height of 100m 
@@ -356,7 +364,7 @@ for row, (heights, profiles, max_height) in enumerate([
                 hours, heights, contour_profile.T, levels=contour_levels,
                 colors='black', linewidths=0.6, zorder=2,
             )
-            ax.clabel(contours, inline=True, fontsize=7, fmt='%g')
+            ax.clabel(contours, inline=True, fontsize=9, fmt='%g')
 
         for m2_h in (2, 50):
             if month in m2_diurnal.index.get_level_values('month'):
@@ -371,7 +379,10 @@ for row, (heights, profiles, max_height) in enumerate([
             ax.plot(hours, pbl_month.values, color='black', linewidth=2.8, zorder=4)
             ax.plot(hours, pbl_month.values, color='white', linewidth=1.3, zorder=5)
 
-        ax.set_title(f'{month_names[month]} (0-{max_height} m) n={np.isfinite(profiles[month]).sum()}', pad=10)
+        ax.set_title(
+            f'{month_names[month]}\n(0-{max_height} m) n={np.isfinite(profiles[month]).sum()}',
+            pad=10,
+        )
         ax.set_xlim(-0.5, 23.5)
         ax.set_ylim(0, max_height)
         ax.set_xticks([0, 6, 12, 18])
@@ -380,8 +391,8 @@ for row, (heights, profiles, max_height) in enumerate([
     axes[row, 0].set_ylabel('Height [m]', labelpad=8)
 fig.colorbar(heatmap, ax=axes, pad=0.02, label='Temperature [deg C] (ASSIST heat map and M2 points)')
 fig.supxlabel('M2 circles: cyan outline = 2 m, tomato outline = 50 m; fill color = temperature\n'
-              'White line with black outline = monthly hourly mean PBL height', fontsize=9)
-fig.suptitle('UTC diurnal mean temperature: ASSIST heat map and smoothed contours with M2 points', fontsize=14)
+              'White line with black outline = monthly hourly mean PBL height', fontsize=11)
+fig.suptitle('UTC diurnal mean temperature: ASSIST heat map and smoothed contours with M2 points', fontsize=16)
 plt.show()
 
 #numeric agreement (ASSIST nearest level minus M2) per month, averaged over the diurnal cycle
