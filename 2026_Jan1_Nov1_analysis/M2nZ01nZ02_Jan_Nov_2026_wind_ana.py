@@ -3,6 +3,7 @@ from webbrowser import get
 
 import numpy as np
 import pandas as pd
+import matplotlib as mpl
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 from scipy import stats
@@ -13,6 +14,13 @@ import re
 import scipy.stats as stats
 from scipy.stats import weibull_min, norm, gaussian_kde
 from scipy.stats import linregress
+
+mpl.rcParams.update({
+    'font.family': 'serif',
+    'font.size': 12,
+    'mathtext.fontset': 'cm',
+    'savefig.dpi': 300,
+})
 
 #################################################################
 #Pulling the 1-min Jan-Nov 2026 M2 data
@@ -119,7 +127,7 @@ print("Number of data points in 10-minute dataset:", len(ds_m2_10min))
 
 # Pulling the wind data from the WDH s40.lidars
 #s40.lidar.z02.c0
-###PULLING THE DATA FROM THE S40.LIDAR.Z02.C0 FROM WDH ################
+###PULLING THE DATA FROM THE S40.LIDAR.Z02.C0 (WindCube)FROM WDH ################
 
 dp_z02 = "C:/Users/kwilde/OneDrive - NLR/Documents/GitHub/KW_Codebook/WDH_Data/corsair"
 dfp_z02 = f"{dp_z02}//s40.lidar.z02.c0/order_c49108bd613c4728aa7bdb10e"
@@ -139,7 +147,7 @@ print("Successfully loaded S40 LIDAR Z02 C0 data.")
 print(ds_z02.head(10))
 
 ################################################################################
-# Pulling the Z01 dataset 
+# Pulling the Z01 (Halo) dataset 
 
 ##PULLING THE DATA FROM THE S40.LIDAR.Z01.C1 FROM WDH #######
 dp_z01 = "C:/Users/kwilde/OneDrive - NLR/Documents/GitHub/KW_Codebook/WDH_Data/corsair"
@@ -256,10 +264,10 @@ def z02_ws(h):
 # (height, [(label, data, histogram colour, linestyle for Weibull fit)])
 panels = [
     (10,  [(f'M2, n = {np.isfinite(m2_ws(10)).sum()}', m2_ws(10), 'blue', '-')]),
-    (50,  [(f'M2, n = {np.isfinite(m2_ws(50)).sum()}', m2_ws(50), 'green', '-'), (f'Z02, n = {np.isfinite(z02_ws(50)).sum()}', z02_ws(50), 'blue', '--')]),
-    (80,  [(f'M2, n = {np.isfinite(m2_ws(80)).sum()}', m2_ws(80), 'red', '-'), (f'Z02, n = {np.isfinite(z02_ws(80)).sum()}', z02_ws(80), 'purple', '--')]),
-    (200, [(f'Z01, n = {np.isfinite(z01_ws(200)).sum()}', z01_ws(200), 'orange', '-')]),
-    (500, [(f'Z01, n = {np.isfinite(z01_ws(500)).sum()}', z01_ws(500), 'purple', '-')]),
+    (50,  [(f'M2, n = {np.isfinite(m2_ws(50)).sum()}', m2_ws(50), 'green', '-'), (f'Z02(WindCube), n = {np.isfinite(z02_ws(50)).sum()}', z02_ws(50), 'blue', '--')]),
+    (80,  [(f'M2, n = {np.isfinite(m2_ws(80)).sum()}', m2_ws(80), 'red', '-'), (f'Z02(WindCube), n = {np.isfinite(z02_ws(80)).sum()}', z02_ws(80), 'purple', '--')]),
+    (200, [(f'Z01(Halo), n = {np.isfinite(z01_ws(200)).sum()}', z01_ws(200), 'orange', '-')]),
+    (500, [(f'Z01(Halo), n = {np.isfinite(z01_ws(500)).sum()}', z01_ws(500), 'purple', '-')]),
 ]
 
 def plot_weibull_histogram(data, ax, bins=30, color='blue', label=None, ls='-'):
@@ -272,62 +280,62 @@ def plot_weibull_histogram(data, ax, bins=30, color='blue', label=None, ls='-'):
             label=f'{label} Weibull (k={shape:.2f}, c={scale:.2f})')
 
 # # Jan1 - Oct 31 2026, one subplot per height
-# fig, axes = plt.subplots(3, 2, figsize=(12, 11), sharex=True, sharey=True,
-#                          constrained_layout=True)
-# axes = axes.ravel()
-# for ax, (h, series) in zip(axes, panels):
-#     for label, data, color, ls in series:
-#         plot_weibull_histogram(data, ax, color=color, label=label, ls=ls)
-#     ax.set_title(f'{h} m', fontsize=11, loc='left')
-#     ax.legend(fontsize=7, loc='upper right', frameon=False)
-#     ax.xaxis.set_major_locator(plt.MultipleLocator(2))
-#     ax.tick_params(labelbottom=True)
-# for ax in axes[len(panels):]:
-#     ax.set_visible(False)
-# axes[-1].set_visible(False)
-# fig.supxlabel('Wind speed (m/s)')
-# fig.supylabel('Frequency density')
-# fig.suptitle('Wind speed distributions, Jan 1 - Oct 31 2026')
-# for ax in axes:
-#     ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)
-# plt.tight_layout()
-# plt.show()
+fig, axes = plt.subplots(3, 2, figsize=(12, 11), sharex=True, sharey=True,
+                         constrained_layout=True)
+axes = axes.ravel()
+for ax, (h, series) in zip(axes, panels):
+    for label, data, color, ls in series:
+        plot_weibull_histogram(data, ax, color=color, label=label, ls=ls)
+    ax.set_title(f'{h} m', fontsize=13, loc='left')
+    ax.legend(fontsize=9, loc='upper right', frameon=False)
+    ax.xaxis.set_major_locator(plt.MultipleLocator(2))
+    ax.tick_params(labelbottom=True)
+for ax in axes[len(panels):]:
+    ax.set_visible(False)
+axes[-1].set_visible(False)
+fig.supxlabel('Wind speed (m/s)')
+fig.supylabel('Frequency density')
+fig.suptitle('Wind speed distributions, Jan 1 - Oct 31 2026')
+for ax in axes:
+    ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)
+plt.tight_layout()
+plt.show()
 
 ################################################################################
 #with the M2 and the z02 datasets, in the same 10 minitue intervals create a linear regression of the wind speed data 
 # at the heights of 50 m and 80 m (in their own subplots)
-# fig, axes = plt.subplots(1, 2, figsize=(12, 5), sharex=True, sharey=True,
-#                          constrained_layout=True)
-# axes = axes.ravel()
-# heights = [50, 80]
-# # Explicit alignment check between M2 (10-min resampled) and Z02
-# z02_idx, m2_idx = ds_z02.get_index('time'), ds_m2_10min.set_index('datetime_utc').index
-# print(f"M2 vs Z02: Z02 stamps present in M2 = {z02_idx.isin(m2_idx).sum()}/{len(z02_idx)}, "
-#       f"offsets (min) all 0 = {bool(np.all(z02_idx.minute % 10 == 0))}, "
-#       f"M2 grid step = {m2_idx.to_series().diff().mode().iloc[0]}, "
-#       f"Z02 grid step = {z02_idx.to_series().diff().mode().iloc[0]}")
-# for ax, h in zip(axes, heights):
-#     # Both series are on the same exact 10-min UTC grid, so pair by exact timestamp
-#     m2_series = ds_m2_10min.set_index('datetime_utc')[f'Avg Wind Speed @ {h}m [m/s]']
-#     da = ds_z02_g['wind_speed']
-#     da = da.sel(distance=h) if h in da['distance'].values else da.interp(distance=h)
-#     z02_series = da.to_series()
-#     paired = pd.concat([m2_series.rename('m2'), z02_series.rename('z02')],
-#                        axis=1, join='inner').replace([np.inf, -np.inf], np.nan).dropna()
-#     print(f"{h} m: {len(paired)} matched 10-min points")
-#     m2_data = paired['m2'].to_numpy()
-#     z02_data = paired['z02'].to_numpy()
-#     slope, intercept, r_value, p_value, std_err = linregress(m2_data, z02_data)
-#     ax.scatter(m2_data, z02_data, alpha=0.6, label='Data (10-min matched)')
-#     x = np.linspace(m2_data.min(), m2_data.max(), 100)
-#     ax.plot(x, intercept + slope * x, 'r-', label=f'Fit: y={slope:.2f}x+{intercept:.2f}\nR²={r_value**2:.2f}')
-#     ax.set_title(f'{h} m', fontsize=11, loc='left')
-#     ax.set_xlabel('M2 wind speed (m/s)')
-#     ax.set_ylabel('Z02 wind speed (m/s)')
-#     ax.legend(fontsize=7, loc='upper left', frameon=False)
-#     ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)
-# plt.tight_layout()
-# plt.show()
+fig, axes = plt.subplots(1, 2, figsize=(12, 5), sharex=True, sharey=True,
+                         constrained_layout=True)
+axes = axes.ravel()
+heights = [50, 80]
+# Explicit alignment check between M2 (10-min resampled) and Z02
+z02_idx, m2_idx = ds_z02.get_index('time'), ds_m2_10min.set_index('datetime_utc').index
+print(f"M2 vs Z02: Z02 stamps present in M2 = {z02_idx.isin(m2_idx).sum()}/{len(z02_idx)}, "
+      f"offsets (min) all 0 = {bool(np.all(z02_idx.minute % 10 == 0))}, "
+      f"M2 grid step = {m2_idx.to_series().diff().mode().iloc[0]}, "
+      f"Z02 grid step = {z02_idx.to_series().diff().mode().iloc[0]}")
+for ax, h in zip(axes, heights):
+    # Both series are on the same exact 10-min UTC grid, so pair by exact timestamp
+    m2_series = ds_m2_10min.set_index('datetime_utc')[f'Avg Wind Speed @ {h}m [m/s]']
+    da = ds_z02_g['wind_speed']
+    da = da.sel(distance=h) if h in da['distance'].values else da.interp(distance=h)
+    z02_series = da.to_series()
+    paired = pd.concat([m2_series.rename('m2'), z02_series.rename('z02')],
+                       axis=1, join='inner').replace([np.inf, -np.inf], np.nan).dropna()
+    print(f"{h} m: {len(paired)} matched 10-min points")
+    m2_data = paired['m2'].to_numpy()
+    z02_data = paired['z02'].to_numpy()
+    slope, intercept, r_value, p_value, std_err = linregress(m2_data, z02_data)
+    ax.scatter(m2_data, z02_data, alpha=0.6, label='Data (10-min matched)')
+    x = np.linspace(m2_data.min(), m2_data.max(), 100)
+    ax.plot(x, intercept + slope * x, 'r-', label=f'Fit: y={slope:.2f}x+{intercept:.2f}\nR²={r_value**2:.2f}')
+    ax.set_title(f'{h} m', fontsize=13, loc='left')
+    ax.set_xlabel('M2 wind speed (m/s)')
+    ax.set_ylabel('Z02 (WindCube) wind speed (m/s)')
+    ax.legend(fontsize=9, loc='upper left', frameon=False)
+    ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)
+plt.tight_layout()
+plt.show()
 
 ###################################################################################################################
 # do the same linear regession analysis but for wind speed between Z01 and Z02 at the heights of 100 m and 200m 
@@ -340,35 +348,35 @@ if not np.all(t_diff == 10):
     print("Warning: Z02 time intervals are not consistent 10 minutes")
 
 # Linear regression analysis for Z01 vs Z02 at 100 m and 200 m
-# fig, axes = plt.subplots(1, 2, figsize=(12, 5), sharex=True, sharey=True,
-#                          constrained_layout=True)
-# axes = axes.ravel()
-# # Z01 has no valid data at 100 m (lowest valid gate is 120 m), so 120 m replaces 100 m.
-# heights = [120, 200]
-# for ax, h in zip(axes, heights):
-#     # Both datasets are now on the same exact 10-min grid, so pair by exact timestamp
-#     z01_series = ds_z01_g['WS'].sel(height=h).to_series()
-#     z02_series = ds_z02_g['wind_speed'].sel(distance=h).to_series()
-#     print(f"{h} m: valid Z01 = {z01_series.notna().sum()}, valid Z02 = {z02_series.notna().sum()}")
-#     paired = pd.concat([z01_series.rename('z01'), z02_series.rename('z02')],
-#                        axis=1).replace([np.inf, -np.inf], np.nan).dropna()
-#     print(f"{h} m: {len(paired)} matched 10-min points")
-#     if paired.empty:
-#         ax.set_title(f'{h} m: no overlapping valid data', fontsize=11, loc='left')
-#         continue
-#     z01_data = paired['z01'].to_numpy()
-#     z02_data = paired['z02'].to_numpy()
-#     slope, intercept, r_value, p_value, std_err = linregress(z01_data, z02_data)
-#     ax.scatter(z01_data, z02_data, alpha=0.6, label='Data (10-min matched)')
-#     x = np.linspace(z01_data.min(), z01_data.max(), 100)
-#     ax.plot(x, intercept + slope * x, 'r-', label=f'Fit: y={slope:.2f}x+{intercept:.2f}\nR²={r_value**2:.2f}')
-#     ax.set_title(f'{h} m', fontsize=11, loc='left')
-#     ax.set_xlabel('Z01 wind speed (m/s)')
-#     ax.set_ylabel('Z02 wind speed (m/s)')
-#     ax.legend(fontsize=7, loc='upper left', frameon=False)
-#     ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)
-# plt.tight_layout()
-# plt.show()
+fig, axes = plt.subplots(1, 2, figsize=(12, 5), sharex=True, sharey=True,
+                         constrained_layout=True)
+axes = axes.ravel()
+# Z01 has no valid data at 100 m (lowest valid gate is 120 m), so 120 m replaces 100 m.
+heights = [120, 200]
+for ax, h in zip(axes, heights):
+    # Both datasets are now on the same exact 10-min grid, so pair by exact timestamp
+    z01_series = ds_z01_g['WS'].sel(height=h).to_series()
+    z02_series = ds_z02_g['wind_speed'].sel(distance=h).to_series()
+    print(f"{h} m: valid Z01 = {z01_series.notna().sum()}, valid Z02 = {z02_series.notna().sum()}")
+    paired = pd.concat([z01_series.rename('z01'), z02_series.rename('z02')],
+                       axis=1).replace([np.inf, -np.inf], np.nan).dropna()
+    print(f"{h} m: {len(paired)} matched 10-min points")
+    if paired.empty:
+        ax.set_title(f'{h} m: no overlapping valid data', fontsize=13, loc='left')
+        continue
+    z01_data = paired['z01'].to_numpy()
+    z02_data = paired['z02'].to_numpy()
+    slope, intercept, r_value, p_value, std_err = linregress(z01_data, z02_data)
+    ax.scatter(z01_data, z02_data, alpha=0.6, label='Data (10-min matched)')
+    x = np.linspace(z01_data.min(), z01_data.max(), 100)
+    ax.plot(x, intercept + slope * x, 'r-', label=f'Fit: y={slope:.2f}x+{intercept:.2f}\nR²={r_value**2:.2f}')
+    ax.set_title(f'{h} m', fontsize=13, loc='left')
+    ax.set_xlabel('Z01(Halo) wind speed (m/s)')
+    ax.set_ylabel('Z02(WindCube) wind speed (m/s)')
+    ax.legend(fontsize=9, loc='upper left', frameon=False)
+    ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)
+plt.tight_layout()
+plt.show()
 
 #############################################################################################
 # Merge the gridded Z01 and Z02 datasets using a common height dimension.
@@ -442,7 +450,7 @@ for index in range(nmonth_rows * ncols):
     month_name = pd.Timestamp(2026, month, 1).strftime('%B')
     for offset, height_limit in enumerate((max_height, max_height_extended)):
         ax = axes[2 * row + offset, col]
-        ax.set_title(f'{month_name} (0-{height_limit} m)', fontsize=9, loc='left')
+        ax.set_title(f'{month_name} (0-{height_limit} m)', fontsize=11, loc='left')
         prof = ws_masked.sel(month=month, height=slice(0, height_limit)).transpose('height', 'hour')
         hrs, hts = prof['hour'].values, prof['height'].values
         pcm = ax.contourf(hrs, hts, prof.values, levels=levels, cmap='viridis', extend='both')
@@ -456,7 +464,7 @@ for index in range(nmonth_rows * ncols):
             ax.set_xlabel('Time (UTC)')
 fig.colorbar(pcm, ax=axes, location='bottom', shrink=0.5, aspect=40, pad=0.03,
              label='Mean wind speed (m/s)')
-fig.suptitle('2026 Monthly Diurnal Cycle of Mean Wind Speed from Combined lidar Z01 and Z02', fontsize=10)
+fig.suptitle('2026 Monthly Diurnal Cycle of Mean Wind Speed from Combined lidar Z01(Halo) and Z02(WindCube)', fontsize=12)
 plt.show()
 #################################################################################
 # Combined Z01 and Z02 wind speed and direction, 00:00-23:00 UTC May 7.
@@ -518,8 +526,8 @@ for height in may7_heights:
 
 may7_ax1.set_ylabel('Height (m AGL)')
 may7_ax1.set_ylim(may7_min_height, may7_max_height)
-may7_ax1.set_title('Combined Z01 and Z02 wind speed and direction, May 7, 2026 (UTC)\n'
-                   f'Z01 wind speed interpolated across gaps up to {may7_max_gap / pd.Timedelta(minutes=1):g} minutes')
+may7_ax1.set_title('Combined Z01(Halo) and Z02(WindCube) wind speed and direction, May 7, 2026 (UTC)\n'
+                   f'Z01(Halo) wind speed interpolated across gaps up to {may7_max_gap / pd.Timedelta(minutes=1):g} minutes')
 may7_ax2.set_ylabel('Wind direction (degrees)')
 may7_ax2.set_xlabel('Time (UTC)')
 may7_ax2.set_ylim(0, 560)
