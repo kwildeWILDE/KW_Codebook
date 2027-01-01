@@ -17,6 +17,11 @@ import glob
 import re
 import seaborn as sns
 
+plt.rcParams['font.family'] = 'serif'
+plt.rcParams['mathtext.fontset'] = 'cm'
+plt.rcParams['font.size'] = 12
+plt.rcParams['savefig.dpi'] = 300
+
 ###############################################################
 # Pulling the M2 1-Hour M2 Data 
 # Jan 1 to Nov 1 2026 
@@ -284,7 +289,7 @@ ax1.set_ylabel('Temperature at 50m (°C)')
 ax1.set_box_aspect(1)
 ax1.legend(loc='upper left')
 # Add text box for Negative Ri label
-ax1.text(0.98, 0.02, 'Negative Ri', transform=ax1.transAxes, fontsize=11, verticalalignment='bottom', 
+ax1.text(0.98, 0.02, 'Negative Ri', transform=ax1.transAxes, verticalalignment='bottom',
          horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
 
 # Positive Ri regime (right subplot)
@@ -300,7 +305,7 @@ ax2.set_ylabel('Temperature at 50m (°C)')
 ax2.set_box_aspect(1)
 ax2.legend(loc='upper left')
 # Add text box for Positive Ri label
-ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, fontsize=11, verticalalignment='bottom', 
+ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, verticalalignment='bottom',
          horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
 
 plt.show()
@@ -346,7 +351,7 @@ ax1.set_xlabel('Temperature @ 50m [°C]')
 ax1.set_ylabel('Specific Humidity @ 2m [g/Kg]')
 fig.colorbar(filled_contours_neg, ax=ax1)
 # Add text box for Negative Ri label
-ax1.text(0.98, 0.02, 'Negative Ri', transform=ax1.transAxes, fontsize=11, verticalalignment='bottom', 
+ax1.text(0.98, 0.02, 'Negative Ri', transform=ax1.transAxes, verticalalignment='bottom',
          horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
 
 # Positive Ri regime
@@ -358,7 +363,7 @@ ax2.set_xlabel('Temperature @ 50m [°C]')
 ax2.set_ylabel('Specific Humidity @ 2m [g/Kg]')
 fig.colorbar(filled_contours_pos, ax=ax2)
 # Add text box for Positive Ri label
-ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, fontsize=11, verticalalignment='bottom', 
+ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, verticalalignment='bottom',
          horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
 
 plt.show()
@@ -423,7 +428,7 @@ ax1.set_ylabel('Specific Humidity at 2m (kg/kg)')
 ax1.set_box_aspect(1)
 ax1.legend(loc='upper left')
 # Add text box for Negative Ri label
-ax1.text(0.98, 0.02, 'Negative Ri', transform=ax1.transAxes, fontsize=11, verticalalignment='bottom', 
+ax1.text(0.98, 0.02, 'Negative Ri', transform=ax1.transAxes, verticalalignment='bottom',
          horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
 
 # Positive Ri regime (right subplot)
@@ -439,7 +444,7 @@ ax2.set_ylabel('Specific Humidity at 2m (g/kg)')
 ax2.set_box_aspect(1)
 ax2.legend(loc='upper left')
 # Add text box for Positive Ri label
-ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, fontsize=11, verticalalignment='bottom', 
+ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, verticalalignment='bottom',
          horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
 
 plt.show()
@@ -496,7 +501,7 @@ ax1.set_ylabel('Turbulence Intensity at 50m (m/s)')
 ax1.set_box_aspect(1)
 ax1.legend(loc='upper left')
 # Add text box for Negative Ri label
-ax1.text(0.98, 0.02, 'Negative Ri', transform=ax1.transAxes, fontsize=11, verticalalignment='bottom', 
+ax1.text(0.98, 0.02, 'Negative Ri', transform=ax1.transAxes, verticalalignment='bottom',
          horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
 
 # Positive Ri regime (right subplot)
@@ -512,7 +517,7 @@ ax2.set_ylabel('Turbulence Intensity at 50m (m/s)')
 ax2.set_box_aspect(1)
 ax2.legend(loc='upper left')
 # Add text box for Positive Ri label
-ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, fontsize=11, verticalalignment='bottom', 
+ax2.text(0.98, 0.02, 'Positive Ri', transform=ax2.transAxes, verticalalignment='bottom',
          horizontalalignment='right', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
 
 plt.show()
@@ -600,43 +605,43 @@ plot_datetime = np.insert(datetime_utc, gap_indices, datetime_utc[gap_indices])
 
 # Subplot 1: Wind Speed at 50m
 ax1.plot(plot_datetime, np.insert(wind_speed, gap_indices, np.nan), color='blue', label='Wind Speed at 50m', linewidth=1)
-ax1.set_ylabel('WS (m/s)', fontsize=10)
+ax1.set_ylabel('WS (m/s)')
 ax1.legend(loc='upper left')
 
 # Subplot 2: Temperature at 50m
 ax2.plot(plot_datetime, np.insert(temperature, gap_indices, np.nan), color='red', label='Temperature at 50m', linewidth=1)
-ax2.set_ylabel('T (°C)', fontsize=10)
+ax2.set_ylabel('T (°C)')
 ax2.legend(loc='upper left')
 # Subplot 3: Turbulence intensity at 50m
 ax3.plot(plot_datetime, np.insert(turbulence_intensity, gap_indices, np.nan), color='purple', label='Turbulence Intensity at 50m', linewidth=1)
-ax3.set_ylabel('TI', fontsize=10)
+ax3.set_ylabel('TI')
 ax3.legend(loc='upper left')
 
 # Subplot 4: Specific Humidity at 2m
 ax4.plot(plot_datetime, np.insert(specific_humidity, gap_indices, np.nan), color='green', label='Specific Humidity at 2m', linewidth=1)
-ax4.set_ylabel('SH (g/Kg)', fontsize=10)
+ax4.set_ylabel('SH (g/Kg)')
 ax4.legend(loc='upper left')
 
 # Subplot 5: Wind Speed/Specific Humidity KDE value
 ax5.plot(plot_datetime, np.insert(ds_m2_filtered_sorted['kde_ws_sh_value'].values, gap_indices, np.nan), linewidth=1)
-ax5.set_ylabel('KDE', fontsize=10)
+ax5.set_ylabel('KDE')
 ax5.legend(loc='upper left')
 fig.suptitle('Time Series and Bivariate KDE Values (Jan 1 - Nov 1, 2026)',
-             fontsize=12, fontweight='bold')
+             fontweight='bold')
 
 # Subplot 6: Wind Speed/Temperature KDE value
 ax6.plot(plot_datetime, np.insert(ds_m2_filtered_sorted['kde_value'].values, gap_indices, np.nan), linewidth=1)
-ax6.set_ylabel('KDE', fontsize=10)
+ax6.set_ylabel('KDE')
 ax6.legend(loc='upper left')
 
 # Subplot 7: Wind Speed/Turbulence Intensity KDE value
 ax7.plot(plot_datetime, np.insert(ds_m2_filtered_sorted['kde_ti_value'].values, gap_indices, np.nan), linewidth=1)
-ax7.set_ylabel('KDE', fontsize=10)
+ax7.set_ylabel('KDE')
 ax7.legend(loc='upper left')
 
 # Subplot 8: Temperature/Specific Humidity KDE value
 ax8.plot(plot_datetime, np.insert(ds_m2_filtered_sorted['kde_ts_value'].values, gap_indices, np.nan), linewidth=1)
-ax8.set_ylabel('KDE', fontsize=10)
+ax8.set_ylabel('KDE')
 ax8.legend(loc='upper left')
 
 # Use RdYlGn colormap for smooth gradient from red (low) to yellow (medium) to green (high)
@@ -662,7 +667,7 @@ def plot_kde_timeline(ax, values, ylabel, label, timestamps=datetime_utc,
     ax.update_datalim(points[finite])
     ax.autoscale_view()
     ax.plot([], [], color=cmap(0.7), label=label)
-    ax.set_ylabel(ylabel, fontsize=10)
+    ax.set_ylabel(ylabel)
     ax.legend(loc='upper left')
 
 plot_kde_timeline(ax5, kde_ws_sh_values, 'WS + SH KDE', 'KDE')
@@ -672,7 +677,7 @@ plot_kde_timeline(ax8, kde_ts_values, 'T + SH KDE', 'KDE')
 
 ## double shcek if the correct KDE values are being used for each subplot
 
-ax8.set_xlabel('Month (UTC)', fontsize=11)
+ax8.set_xlabel('Month (UTC)')
 ax8.xaxis.set_major_formatter(mdates.DateFormatter('%b'))
 ax8.xaxis.set_major_locator(mdates.MonthLocator())
 for ax in (ax1, ax2, ax3, ax4, ax5, ax6, ax7, ax8):
@@ -682,7 +687,7 @@ for ax in (ax1, ax2, ax3, ax4, ax5, ax6, ax7, ax8):
 sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
 sm.set_array([])
 cbar = fig.colorbar(sm, ax=(ax1, ax2, ax3, ax4, ax5, ax6, ax7, ax8), orientation='horizontal', pad=0.06, fraction=0.04)
-cbar.set_label('KDE normalized within each series (0=Low, 1=High)', fontsize=10)
+cbar.set_label('KDE normalized within each series (0=Low, 1=High)')
 
 # Align all subplots to have the same x-axis limits
 x_min = datetime_utc.min()
@@ -811,7 +816,7 @@ may7_kde_ts_values = evaluate_may7_kde(kde_ts, temperature, specific_humidity)
 #plotting the May 7 values and KDE values in 10-min intervals
 may7_fig, may7_axes = plt.subplots(8, 1, figsize=(14, 16), sharex=True, constrained_layout=True)
 may7_fig.suptitle('Time Series and Bivariate KDE Values (May 7, 2026 UTC)',
-                  fontsize=12, fontweight='bold')
+                  fontweight='bold')
 
 for ax, values, ylabel, label, color in zip(
     may7_axes[:4],
@@ -823,7 +828,7 @@ for ax, values, ylabel, label, color in zip(
 ):
     ax.plot(may7_plot_datetime, np.insert(values, may7_gap_indices, np.nan),
             color=color, label=label, linewidth=1)
-    ax.set_ylabel(ylabel, fontsize=10)
+    ax.set_ylabel(ylabel)
     ax.legend(loc='upper left')
 
 for ax, values, ylabel in zip(
@@ -838,9 +843,9 @@ for ax, values, ylabel in zip(
                           may7_consecutive, may7_values)
     else:
         print(f"No finite {ylabel} values are available for May 7, 2026 (UTC).")
-        ax.set_ylabel(ylabel, fontsize=10)
+        ax.set_ylabel(ylabel)
 
-may7_axes[-1].set_xlabel('Hour (UTC)', fontsize=11)
+may7_axes[-1].set_xlabel('Hour (UTC)')
 may7_axes[-1].xaxis.set_major_formatter(mdates.DateFormatter('%H:%M', tz=mdates.UTC))
 may7_axes[-1].xaxis.set_major_locator(mdates.HourLocator(byhour=range(0, 24, 2), tz=mdates.UTC))
 for ax in may7_axes:
@@ -848,7 +853,7 @@ for ax in may7_axes:
     ax.set_xlim(may7_start, may7_end)
 
 may7_cbar = may7_fig.colorbar(sm, ax=may7_axes, orientation='horizontal', pad=0.06, fraction=0.04)
-may7_cbar.set_label('KDE normalized within each series (0=Low, 1=High)', fontsize=10)
+may7_cbar.set_label('KDE normalized within each series (0=Low, 1=High)')
 plt.show()
 #########################################################
 # do the same for July 23 - 29, 2026 (UTC).
@@ -864,7 +869,7 @@ plt.show()
 # july23_plot_datetime = np.insert(july23_datetime, july23_gap_indices, july23_datetime[july23_gap_indices])
 # july23_fig, july23_axes = plt.subplots(8, 1, figsize=(14, 16), sharex=True, constrained_layout=True)
 # july23_fig.suptitle('Time Series and Bivariate KDE Values (July 23-29, 2026 UTC)',
-#                   fontsize=12, fontweight='bold')
+#                   fontweight='bold')
 # for ax, values, ylabel, label, color in zip(
 #     july23_axes[:4],
 #     (wind_speed, temperature, turbulence_intensity, specific_humidity),
@@ -875,7 +880,7 @@ plt.show()
 # ):
 #     ax.plot(july23_plot_datetime, np.insert(values[july23_mask], july23_gap_indices, np.nan),
 #             color=color, label=label, linewidth=1)
-#     ax.set_ylabel(ylabel, fontsize=10)
+#     ax.set_ylabel(ylabel)
 #     ax.legend(loc='upper left')
 
 # for ax, values, ylabel in zip(
@@ -890,9 +895,9 @@ plt.show()
 #                           july23_consecutive, values)
 #     else:
 #         print(f"No finite {ylabel} values are available for July 23-29, 2026 (UTC).")
-#         ax.set_ylabel(ylabel, fontsize=10)
+#         ax.set_ylabel(ylabel)
 
-# july23_axes[-1].set_xlabel('Hour (UTC)', fontsize=10, rotation=0)
+# july23_axes[-1].set_xlabel('Hour (UTC)', rotation=0)
 # july23_axes[-1].xaxis.set_major_formatter(mdates.DateFormatter('%H:%M', tz=mdates.UTC))
 # july23_axes[-1].xaxis.set_major_locator(mdates.HourLocator(byhour=range(0, 24, 6), tz=mdates.UTC))
 # for ax in july23_axes:
@@ -900,7 +905,7 @@ plt.show()
 #     ax.set_xlim(july23_start, july30_start - pd.Timedelta(hours=1))
 
 # july23_cbar = july23_fig.colorbar(sm, ax=july23_axes, orientation='horizontal', pad=0.06, fraction=0.04)
-# july23_cbar.set_label('KDE normalized within each series (0=Low, 1=High)', fontsize=10)
+# july23_cbar.set_label('KDE normalized within each series (0=Low, 1=High)')
 # plt.show()
 #########################################################
 #########################################################
