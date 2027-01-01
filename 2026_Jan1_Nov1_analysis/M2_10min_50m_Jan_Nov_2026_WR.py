@@ -1,6 +1,7 @@
 #import necessary libraries
 import numpy as np
 import pandas as pd
+import matplotlib as mpl
 import matplotlib.pyplot as plt
 from matplotlib.animation import PillowWriter
 import xarray as xr
@@ -109,6 +110,11 @@ print(ds_m2_10min.head())
 
 ##########################################################
 # Create a monthly wind rose GIF with common speed bins and frequency scale.
+mpl.rcParams['font.family'] = 'serif'
+mpl.rcParams['mathtext.fontset'] = 'cm'
+mpl.rcParams['font.size'] = 12
+mpl.rcParams['savefig.dpi'] = 300
+
 SPEED_BINS = np.arange(0, 26, 2)
 SPEED_COLUMN = 'Avg Wind Speed @ 50m [m/s]'
 DIRECTION_COLUMN = 'Avg Wind Direction @ 50m [deg]'
@@ -151,11 +157,12 @@ legend_handles = [
     )
 ]
 fig.legend(handles=legend_handles, title='Wind Speed [m/s]',
-           loc='upper left', bbox_to_anchor=(0.76, 0.88))
-fig.suptitle('M2 (10-min) Wind Rose at 50m\nJanuary-October 2026')
+           loc='upper left', bbox_to_anchor=(0.76, 0.88),
+           fontsize=12, title_fontsize=13)
+fig.suptitle('M2 (10-min) Wind Rose at 50m\nJanuary-October 2026', fontsize=16)
 
 writer = PillowWriter(fps=1)
-with writer.saving(fig, GIF_PATH, dpi=100):
+with writer.saving(fig, GIF_PATH, dpi=mpl.rcParams['savefig.dpi']):
     for month, data in monthly_data.items():
         ax = WindroseAxes(fig, axes_rect)
         fig.add_axes(ax)
@@ -166,7 +173,7 @@ with writer.saving(fig, GIF_PATH, dpi=100):
         ticks = np.linspace(0, RMAX, 5)[1:]
         ax.set_rgrids(ticks, labels=[f'{tick:g}%' for tick in ticks])
         ax.text(0.5, -0.09, f'{calendar.month_name[month]} - n = {len(data)}',
-                transform=ax.transAxes, ha='center', va='center', fontsize=12)
+                transform=ax.transAxes, ha='center', va='center', fontsize=14)
         writer.grab_frame()
         fig.delaxes(ax)
 
